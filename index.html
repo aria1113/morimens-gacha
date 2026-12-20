@@ -301,7 +301,9 @@ V.log=()=>{
  const banners=[...new Set(S.sessions.map(s=>s.banner).filter(Boolean))];
  const orig=d.editId?S.sessions.find(s=>s.id===d.editId):null;
  const vid=orig?orig.id:'new',CC=compute({id:vid,at:orig?orig.at:Infinity,date:d.date||today(),pool:d.pool,n:d.n,ssr:d.ssr.map((x,i)=>({...x,_i:i})).filter(x=>x.pg&&x.ps)});const info={};
- for(const h of CC.bySess[vid]||[])info[h.x._i]={abs:h.abs,spent:h.spent,forced:h.forced,ok:h.x.k<=d.n&&h.x.k>=1};
+ let prev=null;for(const h of CC.bySess[vid]||[]){info[h.x._i]={abs:h.abs,spent:h.spent,forced:h.forced,ok:h.x.k<=d.n&&h.x.k>=1,prev};prev=h.x._i}
+ const probs=[];d.ssr.forEach((x,i)=>{const f=info[i];if(!f)return;if(!f.ok)probs.push(`第 ${i+1} 隻：第 ${x.pg} 頁第 ${x.ps} 格超過這次的 ${d.n} 抽，頁碼可能打錯了`);else if(f.spent>H()&&!(f.prev!=null&&!info[f.prev].ok))probs.push(`第 ${i+1} 隻：花了 ${f.spent} 抽，超過保底`)});
+ const ks=d.ssr.filter(x=>x.pg&&x.ps).map(x=>(x.pg-1)*5+x.ps);if(new Set(ks).size!==ks.length)probs.unshift('有兩隻 SSR 的頁碼和位置一樣');
  const upLab=d.pool==='stw'?['中定向','歪']:['中UP','歪'];
  const ssrH=d.ssr.map((x,i)=>{const it=MAP[x.item],f=info[i]||{unset:true};return `<div class="ssr">
   <div class="row" style="justify-content:space-between"><b class="gold">第 ${i+1} 隻 SSR</b><button class="btn danger sm" data-a="ssrDel" data-i="${i}">刪除</button></div>
@@ -309,7 +311,7 @@ V.log=()=>{
   <label class="f"><span>位置（1 最新）</span><div class="seg pos">${[1,2,3,4,5].map(n=>`<button class="${x.ps===n?'on':''}" data-a="ps" data-i="${i}" data-v="${n}">${n}</button>`).join('')}</div></label></div>
   <button class="it r-${base(it?.r)}" data-a="pick" data-i="${i}" style="margin:0 0 8px">${av(it,'xs')}<div class="mid"><div class="nm" style="font-size:16px">${esc(it?it.n:(x.nm||'點這裡選擇抽到誰'))}</div>${it?`<div class="realm">${esc(it.r)}</div>`:''}</div><span class="mute">更換 ›</span></button>
   ${r.g?`<div class="seg">${upLab.map((l,j)=>`<button class="${(!!x.up)===(j===0)?'on':''}" data-a="up" data-i="${i}" data-v="${j===0?1:0}">${l}</button>`).join('')}${f.forced?'<span class="tag up" style="align-self:center">大保底，一定中</span>':''}</div>`:''}
-  <p class="sm ${f.ok||f.unset?'mute':'red'}" style="margin:8px 0 0">${f.unset?'請填頁碼並點選位置':f.ok?`本池第 <b class="gold">${f.abs}</b> 抽・這隻花了 <b class="gold">${f.spent}</b> 抽${f.spent>H()?'　<span class="red">超過保底，請檢查頁碼與位置</span>':''}`:'頁碼／位置超過這次的抽數了'}</p></div>`}).join('');
+  <p class="sm ${f.ok||f.unset?'mute':'red'}" style="margin:8px 0 0">${f.unset?'請填頁碼並點選位置':f.ok?`本池第 <b class="gold">${f.abs}</b> 抽・這隻花了 <b class="gold">${f.spent}</b> 抽${f.spent>H()?'　<span class="red">超過保底</span>':''}<br>${f.prev!=null?`往前一隻是第 ${f.prev+1} 隻 SSR（第 ${d.ssr[f.prev].pg} 頁第 ${d.ssr[f.prev].ps} 格）`:'往前一隻是之前登記的紀錄'}${f.prev!=null&&!info[f.prev].ok?'　<span class="red">那一隻的頁碼有問題，修好它這隻就會正常</span>':''}`:'頁碼／位置超過這次的抽數了'}</p></div>`}).join('');
  const editH=orig?`<section class="pn" style="border-color:var(--gold2)"><h2>正在編輯紀錄</h2><p class="sm mute" style="margin:0 0 10px">${orig.date}・${p0(orig.pool)}・${orig.n} 抽。改完按最下面的「儲存修改」，資源和持有數會自動重新計算。</p><button class="btn ghost full" data-a="cancelEdit">取消編輯</button></section>`:'';
  return editH+`<section class="pn"><h2>卡池</h2><div class="seg">${POOLS.map(x=>`<button class="${x.id===d.pool?'on':''}" data-a="pool" data-v="${x.id}">${x.short}</button>`).join('')}</div>
  <p class="sm mute" style="margin:10px 0 0">${orig?'（以下為目前整體狀態）':''}目前已墊 <b class="gold">${ps.pity}</b> 抽${r.g?`・已歪 ${ps.loss} 次（${r.g} 次後必中）`:''}</p></section>
@@ -321,7 +323,7 @@ V.log=()=>{
  <div class="grid2"><label class="f"><span>用了幾張${p.tk==='evt'?'活動':'常駐'}抽</span><input type="number" inputmode="numeric" data-f="d.tk" value="${tk}"></label>
  <label class="f"><span>用了幾鑽</span><input type="number" inputmode="numeric" data-f="d.dia" value="${dia}"></label></div>
  <label class="row sm" style="min-height:44px"><input type="checkbox" data-f="d.ded" ${d.ded?'checked':''} style="width:22px;height:22px;accent-color:var(--gold)"> 儲存時從資源扣除（目前 ${fmt(S.res[p.tk])} 張、${fmt(S.res.dia)} 鑽）</label></section>
- <section class="pn"><h2>出了哪些 SSR<small>頁碼 1、位置 1 是最新的</small></h2>${ssrH||'<p class="sm mute" style="margin:0 0 10px">沒出 SSR 就直接儲存，墊的抽數一樣會記下來。</p>'}
+ <section class="pn"><h2>出了哪些 SSR<small>頁碼 1、位置 1 是最新的</small></h2>${probs.length?`<div class="ssr" style="border-color:#6a2f2b"><b class="red">需要檢查</b>${probs.map(t=>`<div class="sm red" style="margin-top:4px">・${t}</div>`).join('')}</div>`:''}${ssrH||'<p class="sm mute" style="margin:0 0 10px">沒出 SSR 就直接儲存，墊的抽數一樣會記下來。</p>'}
  <button class="btn ghost full" data-a="ssrAdd">＋ 新增一隻 SSR</button></section>
  <button class="btn pri full" data-a="saveLog" style="min-height:52px;font-size:18px">${orig?'儲存修改':'儲存這次紀錄'}</button>`;
 };
