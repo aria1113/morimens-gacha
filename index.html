@@ -300,16 +300,16 @@ V.log=()=>{
  const ps=C.pools[d.pool];
  const banners=[...new Set(S.sessions.map(s=>s.banner).filter(Boolean))];
  const orig=d.editId?S.sessions.find(s=>s.id===d.editId):null;
- const vid=orig?orig.id:'new',CC=compute({id:vid,at:orig?orig.at:Infinity,date:d.date||today(),pool:d.pool,n:d.n,ssr:d.ssr});const info={};
- for(const h of CC.bySess[vid]||[])info[h.x.i]={abs:h.abs,spent:h.spent,forced:h.forced,ok:h.x.k<=d.n&&h.x.k>=1};
+ const vid=orig?orig.id:'new',CC=compute({id:vid,at:orig?orig.at:Infinity,date:d.date||today(),pool:d.pool,n:d.n,ssr:d.ssr.map((x,i)=>({...x,_i:i})).filter(x=>x.pg&&x.ps)});const info={};
+ for(const h of CC.bySess[vid]||[])info[h.x._i]={abs:h.abs,spent:h.spent,forced:h.forced,ok:h.x.k<=d.n&&h.x.k>=1};
  const upLab=d.pool==='stw'?['中定向','歪']:['中UP','歪'];
- const ssrH=d.ssr.map((x,i)=>{const it=MAP[x.item],f=info[i];return `<div class="ssr">
+ const ssrH=d.ssr.map((x,i)=>{const it=MAP[x.item],f=info[i]||{unset:true};return `<div class="ssr">
   <div class="row" style="justify-content:space-between"><b class="gold">第 ${i+1} 隻 SSR</b><button class="btn danger sm" data-a="ssrDel" data-i="${i}">刪除</button></div>
-  <div style="margin-top:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:10px"><label class="f"><span>頁碼</span><div class="step"><button data-a="pg" data-i="${i}" data-d="-1">−</button><input type="number" inputmode="numeric" min="1" data-f="ssr.${i}.pg" value="${x.pg}"><button data-a="pg" data-i="${i}" data-d="1">＋</button></div></label>
+  <div style="margin-top:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:10px"><label class="f"><span>頁碼</span><div class="step"><button data-a="pg" data-i="${i}" data-d="-1">−</button><input type="number" inputmode="numeric" min="1" data-f="ssr.${i}.pg" value="${x.pg??''}" placeholder="?"><button data-a="pg" data-i="${i}" data-d="1">＋</button></div></label>
   <label class="f"><span>位置（1 最新）</span><div class="seg pos">${[1,2,3,4,5].map(n=>`<button class="${x.ps===n?'on':''}" data-a="ps" data-i="${i}" data-v="${n}">${n}</button>`).join('')}</div></label></div>
   <button class="it r-${base(it?.r)}" data-a="pick" data-i="${i}" style="margin:0 0 8px">${av(it,'xs')}<div class="mid"><div class="nm" style="font-size:16px">${esc(it?it.n:(x.nm||'點這裡選擇抽到誰'))}</div>${it?`<div class="realm">${esc(it.r)}</div>`:''}</div><span class="mute">更換 ›</span></button>
   ${r.g?`<div class="seg">${upLab.map((l,j)=>`<button class="${(!!x.up)===(j===0)?'on':''}" data-a="up" data-i="${i}" data-v="${j===0?1:0}">${l}</button>`).join('')}${f.forced?'<span class="tag up" style="align-self:center">大保底，一定中</span>':''}</div>`:''}
-  <p class="sm ${f.ok?'mute':'red'}" style="margin:8px 0 0">${f.ok?`本池第 <b class="gold">${f.abs}</b> 抽・這隻花了 <b class="gold">${f.spent}</b> 抽${f.spent>H()?'　<span class="red">超過保底，請檢查頁碼與位置</span>':''}`:'頁碼／位置超過這次的抽數了'}</p></div>`}).join('');
+  <p class="sm ${f.ok||f.unset?'mute':'red'}" style="margin:8px 0 0">${f.unset?'請填頁碼並點選位置':f.ok?`本池第 <b class="gold">${f.abs}</b> 抽・這隻花了 <b class="gold">${f.spent}</b> 抽${f.spent>H()?'　<span class="red">超過保底，請檢查頁碼與位置</span>':''}`:'頁碼／位置超過這次的抽數了'}</p></div>`}).join('');
  const editH=orig?`<section class="pn" style="border-color:var(--gold2)"><h2>正在編輯紀錄</h2><p class="sm mute" style="margin:0 0 10px">${orig.date}・${p0(orig.pool)}・${orig.n} 抽。改完按最下面的「儲存修改」，資源和持有數會自動重新計算。</p><button class="btn ghost full" data-a="cancelEdit">取消編輯</button></section>`:'';
  return editH+`<section class="pn"><h2>卡池</h2><div class="seg">${POOLS.map(x=>`<button class="${x.id===d.pool?'on':''}" data-a="pool" data-v="${x.id}">${x.short}</button>`).join('')}</div>
  <p class="sm mute" style="margin:10px 0 0">${orig?'（以下為目前整體狀態）':''}目前已墊 <b class="gold">${ps.pity}</b> 抽${r.g?`・已歪 ${ps.loss} 次（${r.g} 次後必中）`:''}</p></section>
@@ -463,9 +463,9 @@ document.addEventListener('click',e=>{
   case 'pool':draft().pool=b.dataset.v;d&&(d.tk=null,d.dia=null);for(const x of draft().ssr){x.item=null;x.nm=''}re();break;
   case 'n':draft().n=Math.max(1,draft().n+ +b.dataset.d);d.tk=null;d.dia=null;re();break;
   case 'nset':draft().n=+b.dataset.v;d.tk=null;d.dia=null;re();break;
-  case 'ssrAdd':draft().ssr.push({pg:1,ps:1,item:null,nm:'',up:true});re();break;
+  case 'ssrAdd':draft().ssr.push({pg:null,ps:null,item:null,nm:'',up:true});re();break;
   case 'ssrDel':d.ssr.splice(i,1);re();break;
-  case 'pg':d.ssr[i].pg=Math.max(1,d.ssr[i].pg+ +b.dataset.d);re();break;
+  case 'pg':d.ssr[i].pg=Math.max(1,(d.ssr[i].pg||0)+ +b.dataset.d);re();break;
   case 'ps':d.ssr[i].ps=+b.dataset.v;re();break;
   case 'up':d.ssr[i].up=b.dataset.v==='1';re();break;
   case 'pick':picker(i);break;
@@ -518,7 +518,7 @@ document.addEventListener('change',e=>{
 function saveLog(){
  const d=draft(),p=POOLS.find(x=>x.id===d.pool);
  if(!(d.n>=1))return toast('請填這次抽了幾抽');
- for(const [j,x] of d.ssr.entries()){const k=(x.pg-1)*5+x.ps;if(k>d.n)return toast(`第 ${j+1} 隻 SSR 的位置超過這次的抽數`);if(!x.item&&!x.nm)return toast(`第 ${j+1} 隻 SSR 還沒選是誰`)}
+ for(const [j,x] of d.ssr.entries()){if(!x.pg||!x.ps)return toast(`第 ${j+1} 隻 SSR 還沒填頁碼或位置`);const k=(x.pg-1)*5+x.ps;if(k>d.n)return toast(`第 ${j+1} 隻 SSR 的位置超過這次的抽數`);if(!x.item&&!x.nm)return toast(`第 ${j+1} 隻 SSR 還沒選是誰`)}
  const ks=d.ssr.map(x=>(x.pg-1)*5+x.ps);if(new Set(ks).size!==ks.length)return toast('有兩隻 SSR 的頁碼和位置重複了');
  const tk=d.tk??Math.min(d.n,num(S.res[p.tk])),dia=d.dia??Math.max(0,d.n-tk)*num(S.set.cost);
  const old=d.editId?S.sessions.find(x=>x.id===d.editId):null;
