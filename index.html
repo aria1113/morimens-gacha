@@ -135,6 +135,7 @@ label.f>span{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 .lst .rt b{font-family:var(--serif);font-size:20px}
 .mb{display:grid;grid-template-columns:4.6em minmax(0,1fr) auto;white-space:nowrap;gap:8px;align-items:center;font-size:13px;margin:6px 0}
 .mb .bar{height:12px}
+.faq{border-bottom:1px solid var(--line)}.faq:last-child{border-bottom:0}.faq summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-weight:600;list-style:none;padding-inline-end:24px;position:relative}.faq summary::after{content:'＋';position:absolute;right:0;color:var(--gold)}.faq[open] summary::after{content:'－'}.faq div{font-size:15px;color:#cfc8b8;padding:0 0 12px;line-height:1.7}
 .verdict{font-family:var(--serif);font-size:26px;font-weight:800}
 </style>
 
@@ -209,16 +210,16 @@ function compute(virt){
  const SES=virt?S.sessions.filter(s=>s.id!==virt.id).concat([virt]):S.sessions;
  for(const p of POOLS){
   const r=rule(p.id),ini=S.init[p.id]||{p:0,l:0};
-  let total=0,last=-num(ini.p),lastUp=-num(ini.p),loss=num(ini.l),cnt=0,up=0,sum=0,rated=0;
+  let total=0,last=-num(ini.p),lastUp=-num(ini.p),loss=num(ini.l),cnt=0,up=0,sum=0,rated=0,offs=[];
   const ss=SES.filter(s=>s.pool===p.id).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.at-b.at);
   for(const s of ss){
-   const list=s.ssr.map((x,i)=>({...x,k:(x.pg-1)*5+x.ps,i})).sort((a,b)=>b.k-a.k);
+   const list=s.ssr.map((x,i)=>({...x,k:(x.pg-1)*5+x.ps-num(s.off),i})).sort((a,b)=>b.k-a.k);
    for(const x of list){
     const abs=total+(s.n-x.k+1),spent=abs-last;
     const forced=r.g>0&&loss>=r.g;
     const isUp=r.g>0?(forced||!!x.up):null;
-    const rec={s,x,pool:p.id,abs,spent,isUp,forced,spentUp:isUp?abs-lastUp:null,bad:spent>H()||x.k>s.n||spent<1};
-    if(isUp){loss=0;lastUp=abs;up++}else if(isUp===false)loss++;
+    const rec={s,x,pool:p.id,abs,spent,isUp,forced,spentUp:isUp?abs-lastUp:null,offs:isUp?offs:null,bad:spent>H()||x.k>s.n||x.k<1||spent<1};
+    if(isUp){loss=0;lastUp=abs;up++;offs=[]}else if(isUp===false){loss++;offs=offs.concat([rec])}
     if(r.g>0)rated++;
     last=abs;cnt++;sum+=spent;out.ssr.push(rec);(out.bySess[s.id]=out.bySess[s.id]||[]).push(rec);
    }
@@ -294,15 +295,16 @@ V.home=()=>{
 };
 
 /* ---------- 登記 ---------- */
+const endOff=d=>d.late?(Math.max(1,num(d.endPg,1))-1)*5+Math.max(1,num(d.endPs,1))-1:0;
 function draft(){if(!S.draft)S.draft={pool:'evc',banner:'',date:today(),n:10,tk:null,dia:null,ded:true,ssr:[]};return S.draft}
 V.log=()=>{
  const d=draft(),p=POOLS.find(x=>x.id===d.pool),r=rule(d.pool),tkAuto=Math.min(d.n,num(S.res[p.tk])),tk=d.tk??tkAuto,dia=d.dia??Math.max(0,d.n-tk)*num(S.set.cost);
  const ps=C.pools[d.pool];
  const banners=[...new Set(S.sessions.map(s=>s.banner).filter(Boolean))];
  const orig=d.editId?S.sessions.find(s=>s.id===d.editId):null;
- const vid=orig?orig.id:'new',CC=compute({id:vid,at:orig?orig.at:Infinity,date:d.date||today(),pool:d.pool,n:d.n,ssr:d.ssr.map((x,i)=>({...x,_i:i})).filter(x=>x.pg&&x.ps)});const info={};
- let prev=null;for(const h of CC.bySess[vid]||[]){info[h.x._i]={abs:h.abs,spent:h.spent,forced:h.forced,ok:h.x.k<=d.n&&h.x.k>=1,prev};prev=h.x._i}
- const probs=[];d.ssr.forEach((x,i)=>{const f=info[i];if(!f)return;if(!f.ok)probs.push(`第 ${i+1} 隻：第 ${x.pg} 頁第 ${x.ps} 格超過這次的 ${d.n} 抽，頁碼可能打錯了`);else if(f.spent>H()&&!(f.prev!=null&&!info[f.prev].ok))probs.push(`第 ${i+1} 隻：花了 ${f.spent} 抽，超過保底`)});
+ const vid=orig?orig.id:'new',CC=compute({id:vid,at:orig?orig.at:Infinity,date:d.date||today(),pool:d.pool,n:d.n,off:endOff(d),ssr:d.ssr.map((x,i)=>({...x,_i:i})).filter(x=>x.pg&&x.ps)});const info={};
+ let prev=null;for(const h of CC.bySess[vid]||[]){info[h.x._i]={abs:h.abs,spent:h.spent,forced:h.forced,ok:h.x.k<=d.n&&h.x.k>=1,k:h.x.k,prev};prev=h.x._i}
+ const probs=[];d.ssr.forEach((x,i)=>{const f=info[i];if(!f)return;if(!f.ok)probs.push(`第 ${i+1} 隻：第 ${x.pg} 頁第 ${x.ps} 格`+(f.k<1?'比這次的最後一抽還新，不屬於這次抽卡':`超過這次的 ${d.n} 抽，頁碼可能打錯了`));else if(f.spent>H()&&!(f.prev!=null&&!info[f.prev].ok))probs.push(`第 ${i+1} 隻：花了 ${f.spent} 抽，超過保底`)});
  const ks=d.ssr.filter(x=>x.pg&&x.ps).map(x=>(x.pg-1)*5+x.ps);if(new Set(ks).size!==ks.length)probs.unshift('有兩隻 SSR 的頁碼和位置一樣');
  const upLab=d.pool==='stw'?['中定向','歪']:['中UP','歪'];
  const ssrH=d.ssr.map((x,i)=>{const it=MAP[x.item],f=info[i]||{unset:true};return `<div class="ssr">
@@ -311,7 +313,7 @@ V.log=()=>{
   <label class="f"><span>位置（1 最新）</span><div class="seg pos">${[1,2,3,4,5].map(n=>`<button class="${x.ps===n?'on':''}" data-a="ps" data-i="${i}" data-v="${n}">${n}</button>`).join('')}</div></label></div>
   <button class="it r-${base(it?.r)}" data-a="pick" data-i="${i}" style="margin:0 0 8px">${av(it,'xs')}<div class="mid"><div class="nm" style="font-size:16px">${esc(it?it.n:(x.nm||'點這裡選擇抽到誰'))}</div>${it?`<div class="realm">${esc(it.r)}</div>`:''}</div><span class="mute">更換 ›</span></button>
   ${r.g?`<div class="seg">${upLab.map((l,j)=>`<button class="${(!!x.up)===(j===0)?'on':''}" data-a="up" data-i="${i}" data-v="${j===0?1:0}">${l}</button>`).join('')}${f.forced?'<span class="tag up" style="align-self:center">大保底，一定中</span>':''}</div>`:''}
-  <p class="sm ${f.ok||f.unset?'mute':'red'}" style="margin:8px 0 0">${f.unset?'請填頁碼並點選位置':f.ok?`本池第 <b class="gold">${f.abs}</b> 抽・這隻花了 <b class="gold">${f.spent}</b> 抽${f.spent>H()?'　<span class="red">超過保底</span>':''}<br>${f.prev!=null?`往前一隻是第 ${f.prev+1} 隻 SSR（第 ${d.ssr[f.prev].pg} 頁第 ${d.ssr[f.prev].ps} 格）`:'往前一隻是之前登記的紀錄'}${f.prev!=null&&!info[f.prev].ok?'　<span class="red">那一隻的頁碼有問題，修好它這隻就會正常</span>':''}`:'頁碼／位置超過這次的抽數了'}</p></div>`}).join('');
+  <p class="sm ${f.ok||f.unset?'mute':'red'}" style="margin:8px 0 0">${f.unset?'請填頁碼並點選位置':f.ok?`本池第 <b class="gold">${f.abs}</b> 抽・這隻花了 <b class="gold">${f.spent}</b> 抽${f.spent>H()?'　<span class="red">超過保底</span>':''}<br>${f.prev!=null?`往前一隻是第 ${f.prev+1} 隻 SSR（第 ${d.ssr[f.prev].pg} 頁第 ${d.ssr[f.prev].ps} 格）`:'往前一隻是之前登記的紀錄'}${f.prev!=null&&!info[f.prev].ok?'　<span class="red">那一隻的頁碼有問題，修好它這隻就會正常</span>':''}`:(f.k<1?'這個位置比這次的最後一抽還新，請檢查':'頁碼／位置超過這次的抽數了')}</p></div>`}).join('');
  const editH=orig?`<section class="pn" style="border-color:var(--gold2)"><h2>正在編輯紀錄</h2><p class="sm mute" style="margin:0 0 10px">${orig.date}・${p0(orig.pool)}・${orig.n} 抽。改完按最下面的「儲存修改」，資源和持有數會自動重新計算。</p><button class="btn ghost full" data-a="cancelEdit">取消編輯</button></section>`:'';
  return editH+`<section class="pn"><h2>卡池</h2><div class="seg">${POOLS.map(x=>`<button class="${x.id===d.pool?'on':''}" data-a="pool" data-v="${x.id}">${x.short}</button>`).join('')}</div>
  <p class="sm mute" style="margin:10px 0 0">${orig?'（以下為目前整體狀態）':''}目前已墊 <b class="gold">${ps.pity}</b> 抽${r.g?`・已歪 ${ps.loss} 次（${r.g} 次後必中）`:''}</p></section>
@@ -320,6 +322,10 @@ V.log=()=>{
  <label class="f"><span>卡池名稱（可留空）</span><input type="text" list="bnl" data-f="d.banner" value="${esc(d.banner)}" placeholder="例：長夜君臨"><datalist id="bnl">${banners.map(b=>`<option value="${esc(b)}">`).join('')}</datalist></label></div>
  <label class="f"><span>這次總共抽了幾抽</span><div class="step"><button data-a="n" data-d="-1">−</button><input type="number" inputmode="numeric" min="1" data-f="d.n" value="${d.n}"><button data-a="n" data-d="1">＋</button></div></label>
  <div class="seg" style="margin:-2px 0 12px">${[1,10,20,30].map(v=>`<button data-a="nset" data-v="${v}">${v} 抽</button>`).join('')}</div>
+ <label class="f"><span>這次的最後一抽，現在在抽卡紀錄的哪裡？</span><div class="seg"><button class="${d.late?'':'on'}" data-a="late" data-v="0">第 1 頁第 1 格（剛抽完）</button><button class="${d.late?'on':''}" data-a="late" data-v="1">已經被往後擠了</button></div></label>
+ ${d.late?`<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:10px"><label class="f"><span>最後一抽在第幾頁</span><div class="step"><button data-a="endpg" data-d="-1">−</button><input type="number" inputmode="numeric" min="1" data-f="d.endPg" value="${d.endPg||1}"><button data-a="endpg" data-d="1">＋</button></div></label>
+ <label class="f"><span>第幾格</span><div class="seg pos">${[1,2,3,4,5].map(n=>`<button class="${(d.endPs||1)===n?'on':''}" data-a="endps" data-v="${n}">${n}</button>`).join('')}</div></label></div>
+ <p class="sm mute" style="margin:-4px 0 12px">例：抽完後又抽了 12 抽才來登記，這次的最後一抽會在第 3 頁第 3 格。下面 SSR 的頁碼和位置，一樣照現在畫面上看到的填。</p>`:''}
  <div class="grid2"><label class="f"><span>用了幾張${p.tk==='evt'?'活動':'常駐'}抽</span><input type="number" inputmode="numeric" data-f="d.tk" value="${tk}"></label>
  <label class="f"><span>用了幾鑽</span><input type="number" inputmode="numeric" data-f="d.dia" value="${dia}"></label></div>
  <label class="row sm" style="min-height:44px"><input type="checkbox" data-f="d.ded" ${d.ded?'checked':''} style="width:22px;height:22px;accent-color:var(--gold)"> 儲存時從資源扣除（目前 ${fmt(S.res[p.tk])} 張、${fmt(S.res.dia)} 鑽）</label></section>
@@ -379,9 +385,24 @@ function detail(k){
  <label class="f"><span>下次卡池時間${s.next?`（${days(s.next)>=0?'還有 '+days(s.next)+' 天':'已過 '+(-days(s.next))+' 天'}）`:''}</span><input type="date" data-f="it.next" value="${s.next||''}"></label>
  <label class="f"><span>備註</span><textarea data-f="it.note" placeholder="例：等復刻、配隊需要">${esc(s.note)}</textarea></label>
  <h3 class="gold" style="font-size:16px;margin:4px 0 4px">抽到紀錄</h3>
- ${hist.length?hist.map(h=>`<div class="lst"><div class="mid">${h.s.date}<div class="sm mute">${POOLS.find(p=>p.id===h.pool).name}${h.s.banner?'・'+esc(h.s.banner):''}</div></div><div class="rt"><b>${h.spent}</b> 抽 ${tagOf(h)}${h.spentUp&&h.spentUp!==h.spent?`<div class="sm mute">到中UP共 ${h.spentUp} 抽</div>`:''}</div></div>`).join(''):'<p class="sm mute">還沒有登記過</p>'}
+ ${hist.length?(()=>{const tot=h=>h.isUp?h.spentUp:h.spent;const all=hist.reduce((a,h)=>a+tot(h),0);
+  return `<div class="grid3" style="margin:6px 0 4px"><div class="stat"><b>${hist.length}</b><span>登記抽到</span></div><div class="stat"><b>${fmt(all)}</b><span>總抽數</span></div><div class="stat"><b class="gold">${fmt(all/hist.length,1)}</b><span>平均每隻</span></div></div><p class="sm mute" style="margin:0 0 4px">只算有登記的。中UP的總抽數包含前面歪掉的抽數。</p>`+
+  hist.map(h=>{const os=h.offs||[],osum=os.reduce((a,o)=>a+o.spent,0);return `<div class="lst" style="align-items:flex-start"><div class="mid">${h.s.date} ${tagOf(h)}<div class="sm mute">${POOLS.find(p=>p.id===h.pool).name}${h.s.banner?'・'+esc(h.s.banner):''}</div>
+  ${h.isUp&&os.length?`<div class="sm" style="margin-top:4px">前面歪了 <b class="red">${osum}</b> 抽（${os.map(o=>esc(nameOf(o.x))+' '+o.spent).join('、')}）＋ 這隻 <b class="gold">${h.spent}</b> 抽</div>`:h.isUp&&h.spentUp!==h.spent?`<div class="sm" style="margin-top:4px">含開始記錄前已墊的抽數</div>`:''}</div>
+  <div class="rt" style="flex:none"><b>${tot(h)}</b> 抽<div class="sm mute">${h.isUp&&os.length?'總抽數':h.isUp===false?'歪到的':'　'}</div></div></div>`}).join('')})():'<p class="sm mute">還沒有登記過</p>'}
  <div class="hr"></div>
  <div class="row"><label class="btn ghost sm" style="display:inline-flex;align-items:center">換頭像<input type="file" accept="image/*" data-f="avfile" hidden></label>${s.av?'<button class="btn ghost sm" data-a="avReset">還原頭像</button>':''}${it.custom?'<button class="btn danger sm" data-a="delCustom">刪除這個項目</button>':''}</div>`);
+}
+function seqH(recs,withN=true){
+ if(!recs.length)return '<span class="sm mute">沒出 SSR</span>';
+ const rows=[[]];for(const h of recs){rows[rows.length-1].push(h);if(h.isUp)rows.push([])}
+ return rows.filter(r=>r.length).map(r=>`<div class="row" style="gap:6px;margin-top:6px">${r.map(h=>`<span class="tag ${h.isUp===false?'off':h.isUp?'up':''}">${esc(nameOf(h.x))}${withN?' '+h.spent+'抽':''}</span>`).join('')}</div>`).join('');
+}
+function sumH(recs){
+ if(!recs.length)return '';const m=new Map();
+ for(const h of recs){const n=nameOf(h.x);const o=m.get(n)||{n,c:0,up:false};o.c++;if(h.isUp)o.up=true;m.set(n,o)}
+ const a=[...m.values()].sort((x,y)=>(y.up-x.up)||(y.c-x.c));
+ return `<div class="sm" style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)"><span class="mute">共抽到 ${recs.length} 隻：</span>${a.map(o=>`<span class="${o.up?'gold':''}" style="white-space:nowrap">${esc(o.n)} ×${o.c}</span>`).join('<span class="mute">、</span>')}</div>`;
 }
 function tagOf(h){if(h.isUp===null)return '';if(h.forced)return '<span class="tag up">大保底</span>';return h.isUp?`<span class="tag up">${h.pool==='stw'?'中定向':'中UP'}</span>`:'<span class="tag off">歪</span>'}
 
@@ -391,9 +412,9 @@ V.records=()=>{
  const tabs=`<div class="seg" style="margin-bottom:14px">${[['sess','抽卡場次'],['ssr','SSR 明細'],['ban','卡池收穫']].map(([v,l])=>`<button class="${t===v?'on':''}" data-a="rt" data-v="${v}">${l}</button>`).join('')}</div>`;
  const pn=id=>POOLS.find(p=>p.id===id)?.name||'';
  if(t==='sess'){const a=[...S.sessions].sort((x,y)=>x.date<y.date?1:x.date>y.date?-1:y.at-x.at);
-  return tabs+`<section class="pn"><h2>抽卡場次<small>${a.length} 筆</small></h2>${a.length?a.map(s=>`<div class="lst" style="align-items:flex-start"><div class="mid"><b>${s.date}</b>　${pn(s.pool)}<div class="sm mute">${s.banner?esc(s.banner)+'・':''}道具 ${fmt(s.tk)}・鑽石 ${fmt(s.dia)}</div>
-  <div class="row" style="gap:6px;margin-top:4px">${(C.bySess[s.id]||[]).map(h=>`<span class="tag ${h.isUp===false?'off':h.isUp?'up':''}">${esc(nameOf(h.x))} ${h.spent}抽</span>`).join('')||'<span class="sm mute">沒出 SSR</span>'}</div></div>
-  <div class="rt"><b>${s.n}</b> 抽<div class="row" style="gap:6px;margin-top:6px;justify-content:flex-end;flex-wrap:nowrap"><button class="btn sm" data-a="editSess" data-v="${s.id}">編輯</button><button class="btn danger sm" data-a="delSess" data-v="${s.id}">刪除</button></div></div></div>`).join(''):'<div class="empty">還沒有紀錄，到「登記」頁新增第一筆</div>'}</section>`}
+  return tabs+`<section class="pn"><h2>抽卡場次<small>${a.length} 筆</small></h2><p class="sm mute" style="margin:-4px 0 4px">抽到中UP就換一行；紅框是歪，金框是中UP。</p>${a.length?a.map(s=>`<div class="lst" style="display:block"><div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><div class="mid"><b>${s.date}</b>　${pn(s.pool)}<div class="sm mute">${s.banner?esc(s.banner)+'・':''}道具 ${fmt(s.tk)}・鑽石 ${fmt(s.dia)}</div></div>
+  <div class="rt" style="flex:none"><b>${s.n}</b> 抽<div class="row" style="gap:6px;margin-top:6px;justify-content:flex-end;flex-wrap:nowrap"><button class="btn sm" data-a="editSess" data-v="${s.id}">編輯</button><button class="btn danger sm" data-a="delSess" data-v="${s.id}">刪除</button></div></div></div>
+  ${seqH(C.bySess[s.id]||[])}${sumH(C.bySess[s.id]||[])}</div>`).join(''):'<div class="empty">還沒有紀錄，到「登記」頁新增第一筆</div>'}</section>`}
  if(t==='ssr'){const a=[...C.ssr].sort((x,y)=>x.s.date<y.s.date?1:x.s.date>y.s.date?-1:y.abs-x.abs);
   return tabs+`<section class="pn"><h2>SSR 明細<small>${a.length} 隻</small></h2>${a.length?a.map(h=>{const it=MAP[h.x.item];return `<div class="lst">${av(it,'xs')}<div class="mid"><b>${esc(nameOf(h.x))}</b> ${tagOf(h)}<div class="sm mute">${h.s.date}・${pn(h.pool)}・本池第 ${h.abs} 抽${h.bad?' <span class="red">⚠ 請檢查</span>':''}</div></div>
   <div class="rt"><b>${h.spent}</b> 抽<div class="sm mute">${h.isUp?'到中UP '+h.spentUp+' 抽':h.isUp===false?'含歪':'　'}</div></div></div>`}).join(''):'<div class="empty">還沒有 SSR 紀錄</div>'}</section>`}
@@ -408,7 +429,7 @@ V.records=()=>{
  <button class="btn full" data-a="spAdd">新增特殊卡池紀錄</button></section>
  ${sp.length?`<section class="pn"><h2>特殊卡池</h2>${sp.map(s=>`<div class="lst" style="align-items:flex-start"><div class="mid"><b>${esc(s.name||'特殊卡池')}</b> <span class="tag up">特殊</span><div class="sm mute">${esc(s.date)}${s.c?'・'+esc(s.c):''}</div><div style="margin-top:4px;white-space:pre-wrap">${esc(s.r)}</div></div><div class="rt"><b>${fmt(s.n)}</b> 抽<br><button class="btn danger sm" data-a="spDel" data-v="${s.id}" style="margin-top:6px">刪除</button></div></div>`).join('')}</section>`:''}
  <section class="pn"><h2>一般卡池<small>依卡池名稱自動整理</small></h2>${auto.length?auto.map(o=>`<div class="lst" style="align-items:flex-start"><div class="mid"><b>${esc(o.name)}</b> <span class="tag">${o.pool}</span><div class="sm mute">${o.from}${o.to!==o.from?' ～ '+o.to:''}・道具 ${fmt(o.tk)}・鑽石 ${fmt(o.dia)}</div>
- <div class="row" style="gap:6px;margin-top:4px">${o.got.map(h=>`<span class="tag ${h.isUp===false?'off':h.isUp?'up':''}">${esc(nameOf(h.x))}</span>`).join('')||'<span class="sm mute">沒出 SSR</span>'}</div></div><div class="rt"><b>${o.n}</b> 抽</div></div>`).join(''):'<div class="empty">登記時填「卡池名稱」，就會依名稱整理在這裡</div>'}</section>`;
+ ${seqH(o.got)}${sumH(o.got)}</div><div class="rt" style="flex:none"><b>${o.n}</b> 抽</div></div>`).join(''):'<div class="empty">登記時填「卡池名稱」，就會依名稱整理在這裡</div>'}</section>`;
 };
 
 /* ---------- 設定 ---------- */
@@ -435,6 +456,7 @@ V.settings=()=>{
  <p class="sm ${SY.msg?'red':'teal'}" style="margin:10px 0 0">${SY.msg?esc(SY.msg):SY.last?'上次同步：'+esc(SY.last):'尚未同步'}</p></section>
  <section class="pn"><h2>貼到 Google 試算表</h2><p class="sm mute" style="margin:0 0 10px">複製成表格後，到 Google 試算表點一下 A1 貼上，會自動分成欄位。</p>
  <div class="grid2"><button class="btn ghost" data-a="tsv" data-v="sess">複製抽卡場次</button><button class="btn ghost" data-a="tsv" data-v="ssr">複製 SSR 明細</button></div><div id="tsvBox"></div></section>
+ <section class="pn"><h2>使用說明與常見問題</h2><details class="faq"><summary>第一次使用要做什麼？</summary><div>1. 到「喚醒體」「命輪」把已經有的角色點進去，改「目前持有」。<br>2. 到「設定 → 開始記錄前的進度」，填每個卡池現在已經墊了幾抽、歪了幾次。<br>3. 到「總覽」填目前的鑽石和抽卡道具。<br>4. 之後每次抽卡就到「登記」新增一筆。</div></details><details class="faq"><summary>登記抽卡要怎麼填？</summary><div>1. 選卡池（同時開的活動角色池都選「活動角色」）。<br>2. 填日期、卡池名稱（可留空）和這次總共抽了幾抽。<br>3. 每出一隻 SSR 就按「新增一隻 SSR」，照遊戲抽卡紀錄填它在第幾頁、第幾格（第 1 頁第 1 格是最新的），再選抽到誰、中UP 還是歪。<br>4. 按儲存。這隻花了幾抽、目前墊了幾抽都會自動算好。</div></details><details class="faq"><summary>隔一段時間才登記，頁碼都被往後擠了怎麼辦？</summary><div>在「這次抽卡」選「已經被往後擠了」，填這次的<b>最後一抽</b>現在在第幾頁第幾格。SSR 的頁碼位置照現在畫面上看到的填就好，系統會自動換算。<br>例：抽了 20 抽，之後又抽了 12 抽，這次的最後一抽就在第 3 頁第 3 格。<br>補登好幾次的話，記得填正確的日期，系統會依日期排先後順序。同一天的則依登記的順序。</div></details><details class="faq"><summary>已經有的角色要怎麼登記？</summary><div>不要用「登記」頁。直接到「喚醒體」或「命輪」點進角色，改「目前持有」就好。「登記」頁只用來記新抽的卡，補登舊角色會讓保底和平均抽數算錯。</div></details><details class="faq"><summary>中UP、歪、大保底是什麼？</summary><div>活動角色池出 SSR 時有 1/3 機率是活動角色（中UP），不是就叫歪。連歪 2 次後，下一隻一定是活動角色（大保底）。命輪池是 1/2，歪 1 次後必中。常駐命輪池的「中定向」也是同樣規則。<br>大保底時系統會自動標成中UP。</div></details><details class="faq"><summary>期望抽數的三個數字是什麼？</summary><div><b>從目前進度算</b>：把已經墊的抽數、已經歪的次數算進去，最接近你實際還要花的抽數。<br><b>從零開始算</b>：當作什麼進度都沒有的平均值，方便比較。<br><b>最壞情況</b>：運氣最差、每次都吃滿保底時的抽數。</div></details><details class="faq"><summary>某一隻 SSR 顯示花了幾百、幾千抽？</summary><div>通常是另一隻 SSR 的頁碼打錯了，例如 70 打成 270。登記頁上方的「需要檢查」會列出有問題的是哪一隻，每隻 SSR 下面也會寫「往前一隻是誰」，順著找就能找到。<br>另外也要確認「這次總共抽了幾抽」有沒有填對。</div></details><details class="faq"><summary>登記錯了怎麼改？</summary><div>到「紀錄 → 抽卡場次」，在那一筆按「編輯」。改完按「儲存修改」，資源、持有數和後面所有的抽數都會重新計算。</div></details><details class="faq"><summary>資料存在哪裡？會不見嗎？</summary><div>資料只存在這支手機的這個瀏覽器裡，別人看不到。清除瀏覽器資料、換手機、換瀏覽器，資料就會不見。所以請設定 Google 試算表同步，或定期到「設定 → 備份」匯出。<br>更新網頁版本不會讓資料不見。</div></details><details class="faq"><summary>怎麼設定 Google 試算表自動同步？</summary><div>1. 新增一份空白 Google 試算表，點「擴充功能 → Apps Script」。<br>2. 刪掉原本的內容，貼上 <a class="gold" href="apps-script.gs" target="_blank" rel="noopener">apps-script.gs</a> 的全部程式碼（點連結打開後全選複製），把 PASSWORD 那行改成你自己取的密碼，按儲存。<br>3. 點「部署 → 新增部署作業 → 齒輪 → 網頁應用程式」：執行身分選「我」，誰可以存取選「所有人」，按部署。<br>4. 授權時出現「Google 尚未驗證這個應用程式」，點「進階 → 前往（不安全）→ 允許」。程式是你自己的，所以這是正常的。<br>5. 複製 …/exec 結尾的網址，貼到這頁的「Google 試算表自動同步」，填入密碼，勾選自動上傳，按「儲存設定並上傳」。<br>部署失敗時，先試試用無痕視窗、只登入一個 Google 帳號，以及改用個人帳號（學校或公司帳號常被限制）。</div></details><details class="faq"><summary>手機資料不見了，怎麼從 Google 試算表救回來？</summary><div>打開網頁 → 設定 → 填回 Apps Script 網址和密碼 → 按「從雲端還原」。想救更早的版本，可以在試算表點「檔案 → 版本記錄」，把「備份」分頁還原到想要的時間，再按「從雲端還原」。</div></details><details class="faq"><summary>怎麼加到手機主畫面？</summary><div>要用 Chrome 打開（不能用 LINE、Threads 這類 App 裡的內建瀏覽器）。點右上角 ⋮ →「加到主畫面」或「安裝應用程式」。Samsung 網際網路則是 ≡ →「新增網頁至 → 主畫面」。</div></details><details class="faq"><summary>新角色、名字錯字怎麼辦？</summary><div>清單上沒有的角色，可以在喚醒體或命輪頁最下面按「新增清單上沒有的…」先自己加。名字有錯可以通知網站作者修正。</div></details></section>
  <section class="pn"><h2>清除資料</h2><button class="btn danger full" data-a="reset">清除所有資料</button></section>
  <p class="sm mute" style="text-align:center">喚醒體與命輪資料、圖片整理自 <a class="gold" href="https://morimens.huijiwiki.com/" target="_blank" rel="noopener">忘卻前夜中文維基（灰機wiki）</a>，CC BY-NC-SA 4.0</p>`;
 };
@@ -464,6 +486,9 @@ document.addEventListener('click',e=>{
   case 'close':closeSheet();break;
   case 'pool':draft().pool=b.dataset.v;d&&(d.tk=null,d.dia=null);for(const x of draft().ssr){x.item=null;x.nm=''}re();break;
   case 'n':draft().n=Math.max(1,draft().n+ +b.dataset.d);d.tk=null;d.dia=null;re();break;
+  case 'late':d.late=b.dataset.v==='1';if(d.late){d.endPg=d.endPg||1;d.endPs=d.endPs||1}re();break;
+  case 'endpg':d.endPg=Math.max(1,num(d.endPg,1)+ +b.dataset.d);re();break;
+  case 'endps':d.endPs=+b.dataset.v;re();break;
   case 'nset':draft().n=+b.dataset.v;d.tk=null;d.dia=null;re();break;
   case 'ssrAdd':draft().ssr.push({pg:null,ps:null,item:null,nm:'',up:true});re();break;
   case 'ssrDel':d.ssr.splice(i,1);re();break;
@@ -474,7 +499,7 @@ document.addEventListener('click',e=>{
   case 'pk':{const j=+SH.dataset.i,it=MAP[b.dataset.k];d.ssr[j].item=b.dataset.k;d.ssr[j].nm='';if(rule(d.pool).g)d.ssr[j].up=d.pool==='stw'?true:!(d.pool==='evc'&&it.std);closeSheet();re();break}
   case 'pkName':{const n=$('#pkn').value.trim();if(!n)return;const j=+SH.dataset.i;d.ssr[j].item=null;d.ssr[j].nm=n;closeSheet();re();break}
   case 'saveLog':saveLog();break;
-  case 'editSess':{const s=S.sessions.find(x=>x.id===+b.dataset.v);if(!s)break;S.draft={editId:s.id,pool:s.pool,banner:s.banner||'',date:s.date,n:s.n,tk:num(s.tk),dia:num(s.dia),ded:!!s.ded,ssr:s.ssr.map(x=>({...x}))};save();location.hash='#log';break}
+  case 'editSess':{const s=S.sessions.find(x=>x.id===+b.dataset.v);if(!s)break;S.draft={editId:s.id,pool:s.pool,banner:s.banner||'',date:s.date,n:s.n,tk:num(s.tk),dia:num(s.dia),ded:!!s.ded,late:num(s.off)>0,endPg:s.endPg||1,endPs:s.endPs||1,ssr:s.ssr.map(x=>({...x}))};save();location.hash='#log';break}
   case 'cancelEdit':S.draft=null;re();toast('已取消編輯');break;
   case 'tsv':copyTSV(b.dataset.v);break;
   case 'syUp':SY.url=$('#syUrl').value.trim();SY.key=$('#syKey').value;SY.auto=$('#syAuto').checked;saveSY();toast('上傳中…');syncUp(true);break;
@@ -512,7 +537,7 @@ document.addEventListener('change',e=>{
  if(f==='impfile'){const file=el.files[0];if(!file)return;file.text().then(importData);return}
  if(f==='tryX'){tryX=Math.max(1,Math.round(num(v,1)));detail(openKey);return}
  if(f.startsWith('it.')){const s=stw(openKey),k=f.slice(3);s[k]=(k==='o'||k==='w')?Math.max(0,Math.round(num(v))):v;save();C=compute();detail(openKey);render0();return}
- if(f.startsWith('d.')){const d=draft(),k=f.slice(2);if(k==='n'){d.n=Math.max(1,Math.round(num(v,1)));d.tk=null;d.dia=null}else if(k==='tk'||k==='dia')d[k]=Math.max(0,num(v));else d[k]=v;save();render();return}
+ if(f.startsWith('d.')){const d=draft(),k=f.slice(2);if(k==='n'){d.n=Math.max(1,Math.round(num(v,1)));d.tk=null;d.dia=null}else if(k==='endPg')d.endPg=Math.max(1,Math.round(num(v,1)));else if(k==='tk'||k==='dia')d[k]=Math.max(0,num(v));else d[k]=v;save();render();return}
  if(f.startsWith('ssr.')){const [,i,k]=f.split('.');draft().ssr[+i][k]=Math.max(1,Math.round(num(v,1)));save();render();return}
  const path=f.split('.');let o=S;for(let j=0;j<path.length-1;j++){o=o[path[j]]=o[path[j]]||{}}
  const last=path[path.length-1];o[last]=(el.type==='number')?num(v):v;save();render();
@@ -520,12 +545,12 @@ document.addEventListener('change',e=>{
 function saveLog(){
  const d=draft(),p=POOLS.find(x=>x.id===d.pool);
  if(!(d.n>=1))return toast('請填這次抽了幾抽');
- for(const [j,x] of d.ssr.entries()){if(!x.pg||!x.ps)return toast(`第 ${j+1} 隻 SSR 還沒填頁碼或位置`);const k=(x.pg-1)*5+x.ps;if(k>d.n)return toast(`第 ${j+1} 隻 SSR 的位置超過這次的抽數`);if(!x.item&&!x.nm)return toast(`第 ${j+1} 隻 SSR 還沒選是誰`)}
+ for(const [j,x] of d.ssr.entries()){if(!x.pg||!x.ps)return toast(`第 ${j+1} 隻 SSR 還沒填頁碼或位置`);const k=(x.pg-1)*5+x.ps-endOff(d);if(k>d.n)return toast(`第 ${j+1} 隻 SSR 的位置超過這次的抽數`);if(k<1)return toast(`第 ${j+1} 隻 SSR 的位置比這次的最後一抽還新`);if(!x.item&&!x.nm)return toast(`第 ${j+1} 隻 SSR 還沒選是誰`)}
  const ks=d.ssr.map(x=>(x.pg-1)*5+x.ps);if(new Set(ks).size!==ks.length)return toast('有兩隻 SSR 的頁碼和位置重複了');
  const tk=d.tk??Math.min(d.n,num(S.res[p.tk])),dia=d.dia??Math.max(0,d.n-tk)*num(S.set.cost);
  const old=d.editId?S.sessions.find(x=>x.id===d.editId):null;
  if(old){if(old.ded){const t=POOLS.find(q=>q.id===old.pool).tk;S.res[t]=num(S.res[t])+num(old.tk);S.res.dia=num(S.res.dia)+num(old.dia)}for(const x of old.ssr)if(x.item){const o=stw(x.item);o.o=Math.max(0,o.o-1)}}
- const s={id:old?old.id:S.seq++,at:old?old.at:Date.now(),date:d.date||today(),pool:d.pool,banner:(d.banner||'').trim(),n:d.n,tk,dia,ded:d.ded,ssr:d.ssr.map(x=>({pg:x.pg,ps:x.ps,item:x.item,nm:x.nm,up:!!x.up}))};
+ const s={id:old?old.id:S.seq++,at:old?old.at:Date.now(),date:d.date||today(),pool:d.pool,banner:(d.banner||'').trim(),n:d.n,tk,dia,ded:d.ded,off:endOff(d),endPg:d.late?num(d.endPg,1):1,endPs:d.late?num(d.endPs,1):1,ssr:d.ssr.map(x=>({pg:x.pg,ps:x.ps,item:x.item,nm:x.nm,up:!!x.up}))};
  if(old)S.sessions[S.sessions.indexOf(old)]=s;else S.sessions.push(s);
  if(d.ded){S.res[p.tk]=Math.max(0,num(S.res[p.tk])-tk);S.res.dia=Math.max(0,num(S.res.dia)-dia)}
  for(const x of s.ssr)if(x.item)stw(x.item).o=num(st(x.item).o)+1;
