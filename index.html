@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a0b0e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>忘卻前夜 喚醒紀錄</title>
+<meta name="claude:search" content="手機用的抽卡紀錄工具，記錄忘卻前夜各卡池的抽數、保底進度、歪的次數與每隻喚醒體和命輪花了幾抽。可設定持有數與目標數，自動算出期望抽數、最壞情況與需要的鑽石。暗色哥德風介面，像遊戲內的檔案館。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0b0e;--p1:#12151b;--p2:#191d25;--p3:#222834;--line:#2b323e;--ink:#e8e2d4;--mute:#8f8a7e;--gold:#c9a55c;--gold2:#8a6f3a;--teal:#5fb3a8;--teal2:#1f4b48;--red:#c4524a;--serif:"Noto Serif TC","Songti TC",serif;--c-混沌:#9a7ad6;--c-深海:#4b98d2;--c-血肉:#cc4b43;--c-超維:#4fb58f;--c-其他:#8f8a7e}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg) radial-gradient(120% 60% at 50% -10%,#173533 0,transparent 60%) no-repeat;color:var(--ink);font:16px/1.55 system-ui,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip;min-height:100vh;padding-bottom:84px}
+h1,h2,h3{font-family:var(--serif);font-weight:800;margin:0;line-height:1.15}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:5;background:linear-gradient(#0a0b0ef2,#0a0b0ed9);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.top div{max-width:620px;margin:auto;padding:12px 16px 10px;display:flex;align-items:baseline;gap:10px}
+.top h1{font-size:22px;color:var(--gold);letter-spacing:.06em}
+.top span{color:var(--mute);font-size:13px;margin-inline-start:auto}
+main{max-width:620px;margin:auto;padding:14px 14px 24px}
+</style>
+<header class="top"><div><h1 id="ttl">喚醒紀錄</h1><span id="sub">忘卻前夜</span></div></header>
+<main id="view"><p style="color:var(--mute)">載入中…</p></main>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#0c0e12f5;border-top:1px solid var(--gold2);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom)}
+.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 7px;color:var(--mute);text-decoration:none;font-size:13px;min-height:56px}
+.tabs svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6}
+.tabs a.on{color:var(--gold)}
+.tabs a.on svg{filter:drop-shadow(0 0 6px #c9a55c80)}
+</style>
+<nav class="tabs" id="tabs">
+<a href="#home" data-r="home"><svg viewBox="0 0 24 24"><path d="M12 3l8 6v11H4V9z"/><path d="M9 20v-6h6v6"/></svg>總覽</a>
+<a href="#log" data-r="log"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg>登記</a>
+<a href="#wakers" data-r="wakers"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>喚醒體</a>
+<a href="#wheels" data-r="wheels"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 4v5M12 15v5M4 12h5M15 12h5"/></svg>命輪</a>
+<a href="#records" data-r="records"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></svg>紀錄</a>
+<a href="#settings" data-r="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>設定</a>
+</nav>
+
+<style>
+.pn{position:relative;background:linear-gradient(180deg,var(--p2),var(--p1));border:1px solid var(--line);border-radius:4px;padding:14px;margin-bottom:14px}
+.pn::before,.pn::after{content:"";position:absolute;width:10px;height:10px;border:1px solid var(--gold2);pointer-events:none}
+.pn::before{top:-1px;left:-1px;border-right:0;border-bottom:0}
+.pn::after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+.pn>h2{font-size:18px;color:var(--gold);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.pn>h2 small{font:13px system-ui,sans-serif;color:var(--mute);margin-inline-start:auto}
+.mute{color:var(--mute)}.sm{font-size:13px}.gold{color:var(--gold)}.teal{color:var(--teal)}.red{color:var(--red)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.big{font-family:var(--serif);font-size:30px;font-weight:800;line-height:1.1}
+.stat{background:#0d0f13;border:1px solid var(--line);border-radius:4px;padding:8px 10px}
+.stat b{display:block;font-family:var(--serif);font-size:22px;color:var(--ink)}
+.stat span{font-size:13px;color:var(--mute)}
+.bar{height:8px;background:#0d0f13;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal2),var(--teal))}
+.bar.hot i{background:linear-gradient(90deg,#6b3a1f,var(--gold))}
+.pips{display:inline-flex;gap:4px;vertical-align:middle}
+.pips i{width:10px;height:10px;transform:rotate(45deg);border:1px solid var(--red)}
+.pips i.on{background:var(--red)}
+.tag{display:inline-block;font-size:13px;line-height:1.3;padding:1px 7px;border-radius:3px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.tag.up{border-color:var(--gold2);color:var(--gold)}
+.tag.off{border-color:#6a2f2b;color:var(--red)}
+.tag.g{border-color:var(--teal2);color:var(--teal)}
+.btn{min-height:44px;padding:0 16px;border-radius:4px;border:1px solid var(--gold2);background:linear-gradient(#2a2416,#1a160d);color:var(--gold);font-weight:600}
+.btn.pri{background:linear-gradient(#c9a55c,#9b7a3a);color:#14110a;border-color:#e0c27f}
+.btn.ghost{background:transparent;border-color:var(--line);color:var(--ink)}
+.btn.danger{border-color:#6a2f2b;color:var(--red);background:transparent}
+.btn.sm{min-height:36px;padding:0 10px;font-size:14px}
+.btn.full{width:100%}
+input[type=number],input[type=text],input[type=date],input:not([type]),select,textarea{min-height:44px;font-size:16px;background:#0d0f13;border:1px solid var(--line);border-radius:4px;padding:6px 10px;width:100%}
+textarea{min-height:88px;resize:vertical}
+label.f{display:block;margin-bottom:10px}
+label.f>span{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:40px;padding:0 12px;border-radius:4px;border:1px solid var(--line);background:#0d0f13;color:var(--mute);font-size:15px}
+.seg button.on{border-color:var(--gold);color:var(--gold);background:#1f1a10}
+.step{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:#0d0f13}
+.step button{width:44px;min-height:44px;border:0;background:#161a21;color:var(--gold);font-size:20px}
+.step input{border:0;text-align:center;border-radius:0;min-width:0;width:100%}
+.empty{text-align:center;color:var(--mute);padding:22px 8px}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#1d2a28;border:1px solid var(--teal);color:var(--ink);padding:10px 16px;border-radius:4px;z-index:30;max-width:90vw;font-size:15px}
+.hr{height:1px;background:linear-gradient(90deg,transparent,var(--gold2),transparent);margin:12px 0;border:0}
+</style>
+
+<style>
+.av{position:relative;flex:none;display:inline-grid;place-items:center;width:52px;height:52px;border-radius:4px;overflow:hidden;background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--rc) 45%,#111),#0b0c10);border:1px solid color-mix(in srgb,var(--rc) 60%,#000);--rc:var(--c-其他)}
+.av b{font-family:var(--serif);font-size:20px;color:#f3ead7;text-shadow:0 1px 4px #000}
+.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 12%}
+.av.lg{width:96px;height:96px}.av.lg b{font-size:34px}
+.av.xs{width:36px;height:36px}.av.xs b{font-size:15px}
+.r-混沌{--rc:var(--c-混沌)}.r-深海{--rc:var(--c-深海)}.r-血肉{--rc:var(--c-血肉)}.r-超維{--rc:var(--c-超維)}
+.realm{font-size:13px;color:var(--rc)}
+.it{display:flex;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 10%,var(--p1)),var(--p1) 45%);margin-bottom:8px;cursor:pointer;width:100%;text-align:start;color:inherit}
+.it .nm{font-family:var(--serif);font-weight:800;font-size:17px;line-height:1.2}
+.it .mid{flex:1}
+.it .rt{text-align:end;font-size:13px;color:var(--mute);line-height:1.35}
+.it .rt b{display:block;font-family:var(--serif);font-size:20px;color:var(--ink)}
+.it.done .rt b{color:var(--teal)}
+.stars{color:var(--gold);letter-spacing:1px;font-size:13px}
+.filters{display:grid;gap:8px;margin-bottom:12px}
+.filters .seg button{min-height:36px;font-size:14px;padding:0 10px}
+</style>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:20;background:#000a;display:flex;align-items:flex-end;justify-content:center}
+.sheet>div{width:100%;max-width:620px;max-height:92vh;overflow:auto;background:linear-gradient(var(--p2),var(--bg));border-top:1px solid var(--gold2);border-radius:10px 10px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+.sheet .x{float:right;min-width:44px;min-height:44px;border:0;background:none;color:var(--mute);font-size:26px;line-height:1}
+.ev{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.ev div{background:#0d0f13;border:1px solid var(--line);border-radius:4px;padding:8px 4px}
+.ev b{display:block;font-family:var(--serif);font-size:24px}
+.ev span{font-size:13px;color:var(--mute)}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+.pick button{display:flex;flex-direction:column;align-items:center;gap:4px;background:#0d0f13;border:1px solid var(--line);border-radius:4px;padding:8px 4px;font-size:13px;line-height:1.2;color:var(--ink);min-height:100px}
+.ssr{border:1px solid var(--line);border-radius:4px;padding:10px;margin-bottom:10px;background:#0d0f13}
+.pos{flex-wrap:nowrap;gap:4px}.pos button{flex:1;padding:0;min-height:44px}
+.lst{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.lst:last-child{border-bottom:0}
+.lst .mid{flex:1}
+.lst .rt{text-align:end}
+.lst .rt b{font-family:var(--serif);font-size:20px}
+.mb{display:grid;grid-template-columns:4.6em minmax(0,1fr) auto;white-space:nowrap;gap:8px;align-items:center;font-size:13px;margin:6px 0}
+.mb .bar{height:12px}
+.verdict{font-family:var(--serif);font-size:26px;font-weight:800}
+</style>
+
+<script>
+const DATA={"wakers":[{"id":"熔毁·朵尔","n":"熔毀·朵爾","en":"Doll: Inferno","r":"混沌","ra":"本源","t":"輔助型","std":false,"f":"w000"},{"id":"负誓·奥吉尔","n":"負誓·奧吉爾","en":"Ogier: Oathbound","r":"原初·混沌","ra":"本源","t":"防禦型","std":false,"f":"w001"},{"id":"蚀灭·萝坦","n":"蝕滅·蘿坦","en":"Lotan: Cetarchon","r":"原初·混沌","ra":"本源","t":"傷害型","std":false,"f":"w002"},{"id":"神王·图鲁","n":"神王·圖魯","en":"Tulu: Godking","r":"晦暝·深海","ra":"本源","t":"傷害型","std":false,"f":"w003"},{"id":"诞妄·墨菲","n":"誕妄·墨菲","en":"Murphy: Fauxborn","r":"晦暝·深海","ra":"本源","t":"輔助型","std":false,"f":"w004"},{"id":"血链·希洛","n":"血鏈·希洛","en":"Helot: Catena","r":"血肉","ra":"本源","t":"傷害型","std":true,"f":"w005"},{"id":"莱克","n":"萊克","en":"Ryker","r":"混沌","ra":"SSR","t":"輔助型","std":true,"f":"w006"},{"id":"「24」","n":"「24」","en":"Mason","r":"混沌","ra":"SSR","t":"傷害型","std":true,"f":"w007"},{"id":"诺缔拉","n":"諾締拉","en":"Nautila","r":"混沌","ra":"SSR","t":"防禦型","std":true,"f":"w008"},{"id":"宁菲亚","n":"寧菲亞","en":"Nymphaea","r":"混沌","ra":"SSR","t":"傷害型","std":true,"f":"w009"},{"id":"潘狄娅","n":"潘狄婭","en":"Pandia","r":"混沌","ra":"SSR","t":"傷害型","std":true,"f":"w010"},{"id":"莉莉","n":"莉莉","en":"Lily","r":"混沌","ra":"SSR","t":"防禦型","std":true,"f":"w011"},{"id":"艾尔瓦","n":"艾爾瓦","en":"Alva","r":"混沌","ra":"SSR","t":"防禦型","std":true,"f":"w012"},{"id":"珈伦","n":"珈倫","en":"Karen","r":"混沌","ra":"SSR","t":"輔助型","std":true,"f":"w013"},{"id":"塔薇","n":"塔薇","en":"Tawil","r":"混沌","ra":"SSR","t":"輔助型","std":true,"f":"w014"},{"id":"凯蒂古拉","n":"凱蒂古拉","en":"Kathigu-Ra","r":"混沌","ra":"SSR","t":"傷害型","std":false,"f":"w015"},{"id":"茉夏","n":"茉夏","en":"Mouchette","r":"混沌","ra":"SSR","t":"傷害型","std":false,"f":"w016"},{"id":"薇薇安","n":"薇薇安","en":"Vivian","r":"原初·混沌","ra":"SSR","t":"輔助型","std":false,"f":"w017"},{"id":"哈姆林","n":"哈姆林","en":"Hameln","r":"混沌","ra":"SSR","t":"輔助型","std":true,"f":"w018"},{"id":"图鲁","n":"圖魯","en":"Tulu","r":"深海","ra":"SSR","t":"傷害型","std":true,"f":"w019"},{"id":"墨菲","n":"墨菲","en":"Murphy","r":"深海","ra":"SSR","t":"防禦型","std":true,"f":"w020"},{"id":"法洛思","n":"法洛思","en":"Faros","r":"深海","ra":"SSR","t":"輔助型","std":true,"f":"w021"},{"id":"凯刻斯","n":"凱刻斯","en":"Caecus","r":"深海","ra":"SSR","t":"防禦型","std":true,"f":"w022"},{"id":"戈利亚","n":"戈利亞","en":"Goliath","r":"深海","ra":"SSR","t":"傷害型","std":true,"f":"w023"},{"id":"弥利亚姆","n":"彌利亞姆","en":"Miryam","r":"深海","ra":"SSR","t":"輔助型","std":true,"f":"w024"},{"id":"珊","n":"珊","en":"Sanga","r":"深海","ra":"SSR","t":"防禦型","std":true,"f":"w025"},{"id":"希莱斯特","n":"希萊斯特","en":"Celeste","r":"深海","ra":"SSR","t":"輔助型","std":true,"f":"w026"},{"id":"克珀珊特","n":"克珀珊特","en":"Corposant","r":"深海","ra":"SSR","t":"防禦型","std":false,"f":"w027"},{"id":"莫丝","n":"莫絲","en":"Vortice","r":"晦暝·深海","ra":"SSR","t":"傷害型","std":false,"f":"w028"},{"id":"庞托斯","n":"龐托斯","en":"Pontos","r":"晦暝·深海","ra":"SSR","t":"防禦型","std":false,"f":"w029"},{"id":"泰旖丝","n":"泰旖絲","en":"Thais","r":"血肉","ra":"SSR","t":"輔助型","std":true,"f":"w030"},{"id":"萨尔瓦多","n":"薩爾瓦多","en":"Salvador","r":"血肉","ra":"SSR","t":"防禦型","std":true,"f":"w031"},{"id":"索蕾尔","n":"索蕾爾","en":"Sorel","r":"血肉","ra":"SSR","t":"傷害型","std":true,"f":"w032"},{"id":"希洛","n":"希洛","en":"Helot","r":"血肉","ra":"SSR","t":"傷害型","std":true,"f":"w033"},{"id":"阿格里帕","n":"阿格里帕","en":"Agrippa","r":"血肉","ra":"SSR","t":"防禦型","std":true,"f":"w034"},{"id":"尤乌哈希","n":"尤烏哈希","en":"Uvhash","r":"血肉","ra":"SSR","t":"傷害型","std":true,"f":"w035"},{"id":"雷娅","n":"雷婭","en":"Leigh","r":"血肉","ra":"SSR","t":"輔助型","std":true,"f":"w036"},{"id":"菲茵特","n":"菲茵特","en":"Faint","r":"血肉","ra":"SSR","t":"防禦型","std":true,"f":"w037"},{"id":"杜勒赛因","n":"杜勒賽因","en":"Doresain","r":"血肉","ra":"SSR","t":"傷害型","std":false,"f":"w038"},{"id":"卡拉布","n":"卡拉布","en":"Caraboo","r":"繁育·血肉","ra":"SSR","t":"防禦型","std":false,"f":"w039"},{"id":"皮克曼","n":"皮克曼","en":"Pickman","r":"血肉","ra":"SSR","t":"輔助型","std":false,"f":"w040"},{"id":"徐","n":"徐","en":"Xu","r":"血肉","ra":"SSR","t":"輔助型","std":false,"f":"w041"},{"id":"沙耶","n":"沙耶","en":"Saya","r":"繁育·血肉","ra":"SSR","t":"輔助型","std":false,"f":"w042"},{"id":"莉兹","n":"莉茲","en":"Liz","r":"超維","ra":"SSR","t":"傷害型","std":true,"f":"w043"},{"id":"达芙黛尔","n":"達芙黛爾","en":"Daffodil","r":"超維","ra":"SSR","t":"傷害型","std":true,"f":"w044"},{"id":"汀克特","n":"汀克特","en":"Tinct","r":"超維","ra":"SSR","t":"輔助型","std":true,"f":"w045"},{"id":"旺达","n":"旺達","en":"Wanda","r":"超維","ra":"SSR","t":"防禦型","std":true,"f":"w046"},{"id":"温柯尔","n":"溫柯爾","en":"Winkle","r":"超維","ra":"SSR","t":"防禦型","std":true,"f":"w047"},{"id":"奥尔拉","n":"奧爾拉","en":"Horla","r":"超維","ra":"SSR","t":"輔助型","std":true,"f":"w048"},{"id":"詹金","n":"詹金","en":"Jenkin","r":"超維","ra":"SSR","t":"傷害型","std":true,"f":"w049"},{"id":"卡茜亚","n":"卡茜亞","en":"Casiah","r":"超維","ra":"SSR","t":"輔助型","std":true,"f":"w050"},{"id":"阿拉克涅","n":"阿拉克涅","en":"Arachne","r":"奇點·超維","ra":"SSR","t":"輔助型","std":false,"f":"w051"},{"id":"卡斯托尔","n":"卡斯托爾","en":"Castor","r":"超維","ra":"SSR","t":"防禦型","std":false,"f":"w052"},{"id":"克莱门汀","n":"克萊門汀","en":"Clementine","r":"超維","ra":"SSR","t":"輔助型","std":false,"f":"w053"},{"id":"波吕克斯","n":"波呂克斯","en":"Pollux","r":"超維","ra":"SSR","t":"傷害型","std":false,"f":"w054"}],"wheels":[{"id":"坠入虚无的人偶","n":"墜入虛無的人偶","r":"混沌","std":false,"f":"h000"},{"id":"好运时间","n":"好運時間","r":"混沌","std":true,"f":"h001"},{"id":"畸体回噬","n":"畸體回噬","r":"混沌","std":true,"f":"h002"},{"id":"记忆螺旋","n":"記憶螺旋","r":"混沌","std":true,"f":"h003"},{"id":"腐朽赠礼","n":"腐朽贈禮","r":"混沌","std":true,"f":"h004"},{"id":"欲海浮沉","n":"欲海浮沉","r":"混沌","std":true,"f":"h005"},{"id":"跨越疼痛","n":"跨越疼痛","r":"混沌","std":true,"f":"h006"},{"id":"坚韧意志","n":"堅韌意志","r":"混沌","std":true,"f":"h007"},{"id":"无声欢宴","n":"無聲歡宴","r":"混沌","std":true,"f":"h008"},{"id":"永恒安魂曲","n":"永恆安魂曲","r":"混沌","std":true,"f":"h009"},{"id":"隐世的转轮","n":"隱世的轉輪","r":"混沌","std":true,"f":"h010"},{"id":"琥珀色的死亡","n":"琥珀色的死亡","r":"混沌","std":false,"f":"h011"},{"id":"狂戮至世界尽头","n":"狂戮至世界盡頭","r":"混沌","std":false,"f":"h012"},{"id":"天之陨","n":"天之隕","r":"混沌","std":false,"f":"h013"},{"id":"向阳而生","n":"向陽而生","r":"混沌","std":false,"f":"h014"},{"id":"先知的难题","n":"先知的難題","r":"混沌","std":false,"f":"h015"},{"id":"神王的颂歌","n":"神王的頌歌","r":"深海","std":true,"f":"h016"},{"id":"隐秘的诞生","n":"隱秘的誕生","r":"深海","std":true,"f":"h017"},{"id":"黑暗中的安眠","n":"黑暗中的安眠","r":"深海","std":false,"f":"h018"},{"id":"于暴雨之中","n":"於暴雨之中","r":"深海","std":true,"f":"h019"},{"id":"伤痛之鳍","n":"傷痛之鰭","r":"深海","std":true,"f":"h020"},{"id":"巨人之刃","n":"巨人之刃","r":"深海","std":true,"f":"h021"},{"id":"虔诚的伟力","n":"虔誠的偉力","r":"深海","std":true,"f":"h022"},{"id":"珊瑚女之死","n":"珊瑚女之死","r":"深海","std":true,"f":"h023"},{"id":"引舵之帆","n":"引舵之帆","r":"深海","std":true,"f":"h024"},{"id":"圣火中的指引","n":"聖火中的指引","r":"深海","std":false,"f":"h025"},{"id":"渺远的伊甸园","n":"渺遠的伊甸園","r":"深海","std":false,"f":"h026"},{"id":"活囚笼","n":"活囚籠","r":"深海","std":false,"f":"h027"},{"id":"不眠的夙愿","n":"不眠的夙願","r":"深海","std":false,"f":"h028"},{"id":"慈悲的哺育","n":"慈悲的哺育","r":"血肉","std":true,"f":"h029"},{"id":"神言石板","n":"神言石板","r":"血肉","std":true,"f":"h030"},{"id":"以蔷薇之名","n":"以薔薇之名","r":"血肉","std":true,"f":"h031"},{"id":"挣脱锁链之日","n":"掙脫鎖鏈之日","r":"血肉","std":true,"f":"h032"},{"id":"沉入殷红","n":"沉入殷紅","r":"血肉","std":true,"f":"h033"},{"id":"苍白后裔","n":"蒼白後裔","r":"血肉","std":true,"f":"h034"},{"id":"血肉狂宴","n":"血肉狂宴","r":"血肉","std":true,"f":"h035"},{"id":"饕餮寓言","n":"饕餮寓言","r":"血肉","std":true,"f":"h036"},{"id":"吞噬摇篮曲","n":"吞噬搖籃曲","r":"血肉","std":true,"f":"h037"},{"id":"安息之吻","n":"安息之吻","r":"血肉","std":false,"f":"h038"},{"id":"写实主义悖谬","n":"寫實主義悖謬","r":"血肉","std":false,"f":"h039"},{"id":"枉蹙眉","n":"枉蹙眉","r":"血肉","std":false,"f":"h040"},{"id":"愿世界化作芬芳","n":"願世界化作芬芳","r":"血肉","std":false,"f":"h041"},{"id":"蜜果的谎言","n":"蜜果的謊言","r":"血肉","std":false,"f":"h042"},{"id":"旋转，旋转","n":"旋轉，旋轉","r":"超維","std":true,"f":"h043"},{"id":"至为珍贵的藏品","n":"至為珍貴的藏品","r":"超維","std":true,"f":"h044"},{"id":"被缚的歌谣","n":"被縛的歌謠","r":"超維","std":true,"f":"h045"},{"id":"女王的戒律","n":"女王的戒律","r":"超維","std":true,"f":"h046"},{"id":"无法完成的演算","n":"無法完成的演算","r":"超維","std":true,"f":"h047"},{"id":"诗笺的句尾","n":"詩箋的句尾","r":"超維","std":true,"f":"h048"},{"id":"迷失的道路","n":"迷失的道路","r":"超維","std":true,"f":"h049"},{"id":"快乐魔法秀","n":"快樂魔法秀","r":"超維","std":true,"f":"h050"},{"id":"不可承受的自由","n":"不可承受的自由","r":"超維","std":false,"f":"h051"},{"id":"隐没的痛楚","n":"隱沒的痛楚","r":"超維","std":false,"f":"h052"},{"id":"扭曲的骑士诗","n":"扭曲的騎士詩","r":"超維","std":false,"f":"h053"},{"id":"永世编织之网","n":"永世編織之網","r":"超維","std":false,"f":"h054"}]};
+{
+const KEY='morimens-gacha-v1';
+const POOLS=[
+ {id:'evc',name:'活動角色池',short:'活動角色',tk:'evt'},
+ {id:'evw',name:'活動命輪池',short:'活動命輪',tk:'evt'},
+ {id:'bk',name:'備用活動池 2',short:'備用池2',tk:'evt'},
+ {id:'stc',name:'常駐角色池',short:'常駐角色',tk:'stdt'},
+ {id:'stw',name:'常駐命輪池',short:'常駐命輪',tk:'stdt'}];
+const REALMS=['混沌','深海','血肉','超維'];
+const DEF=()=>({v:1,res:{dia:0,evt:0,stdt:0},set:{rate:3.03,hard:30,cost:200,char:{w:33.33,g:2},wheel:{w:50,g:1},bk:'char'},init:{},items:{},custom:{w:[],h:[]},sessions:[],special:[],draft:null,seq:1,ui:{}});
+let S=DEF();
+try{const t=localStorage.getItem(KEY);if(t){const o=JSON.parse(t);S=Object.assign(DEF(),o);S.set=Object.assign(DEF().set,o.set);S.res=Object.assign(DEF().res,o.res);S.ui=S.ui||{}}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('無法儲存到這個瀏覽器，請記得匯出備份')}autoSync()};
+/* ---------- Google 試算表同步（每個人自己設定，資料存在 KEY+'-sync'，不會被匯出） ---------- */
+let SY={url:'',key:'',auto:false,last:'',msg:'',sig:''};try{Object.assign(SY,JSON.parse(localStorage.getItem(KEY+'-sync')||'{}'))}catch(e){}
+const saveSY=()=>{try{localStorage.setItem(KEY+'-sync',JSON.stringify(SY))}catch(e){}};
+const dataSig=()=>{const {ui,draft,...rest}=S;return JSON.stringify(rest)};
+async function callScript(body){
+ if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(SY.url.trim()))throw new Error('網址格式不對，應該是 https://script.google.com/macros/s/……/exec');
+ let r;try{r=await fetch(SY.url.trim(),{method:'POST',body:JSON.stringify({...body,key:SY.key})})}catch(e){throw new Error('連不上 Google。如果你是在 Claude 的預覽頁，這裡會擋掉連線，請改用 GitHub Pages 版本')}
+ let o;try{o=await r.json()}catch(e){throw new Error('Google 回傳的不是預期的格式，請確認部署時「誰可以存取」選了「所有人」')}
+ if(!o.ok)throw new Error(o.error||'失敗');return o;
+}
+async function syncUp(manual){
+ const sig=dataSig();
+ try{const o=await callScript({action:'save',state:S,sessions:tableRows('sess'),ssr:tableRows('ssr')});SY.sig=sig;SY.last=new Date().toLocaleString('zh-TW',{hour12:false});SY.msg='';saveSY();if(manual)toast('已上傳到 Google 試算表')}
+ catch(e){SY.msg=e.message;saveSY();if(manual)toast(e.message)}
+ if(route()==='settings'&&manual!==undefined)render();
+}
+let syT;function autoSync(){if(!SY.auto||!SY.url)return;clearTimeout(syT);syT=setTimeout(()=>{if(dataSig()!==SY.sig){C=C||compute();syncUp(false)}},4000)}
+async function syncDown(){
+ try{const o=await callScript({action:'load'});
+  ask('用雲端的備份取代這支手機上的資料？',()=>{S=Object.assign(DEF(),o.state);S.set=Object.assign(DEF().set,o.state.set);S.res=Object.assign(DEF().res,o.state.res);S.ui=S.ui||{};SY.sig=dataSig();saveSY();save();render();toast('已從雲端還原')},`<p class="sm mute">雲端備份時間：${esc(o.time)}<br>裡面有 ${o.state.sessions.length} 筆抽卡紀錄，目前這支手機有 ${S.sessions.length} 筆。</p>`)}
+ catch(e){toast(e.message)}
+}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const days=d=>Math.round((new Date(d+'T00:00')-new Date(today()+'T00:00'))/864e5);
+const fmt=(x,d=0)=>x==null||isNaN(x)?'—':Number(x).toLocaleString('zh-TW',{maximumFractionDigits:d,minimumFractionDigits:0});
+const num=(v,d=0)=>{const n=parseFloat(v);return isNaN(n)?d:n};
+let tt;function toast(m){let e=$('.toast');if(!e){e=document.createElement('div');e.className='toast';document.body.append(e)}e.textContent=m;clearTimeout(tt);tt=setTimeout(()=>e.remove(),2600)}
+
+/* ---------- 項目 ---------- */
+const base=r=>{const b=(r||'').split('·').pop();return REALMS.includes(b)?b:'其他'};
+function catalog(kind){const src=kind==='w'?DATA.wakers:DATA.wheels;return src.map(x=>({...x,kind,key:kind+'|'+x.id})).concat((S.custom[kind]||[]).map(x=>({...x,kind,key:kind+'|'+x.id,custom:true})))}
+const ALL=()=>catalog('w').concat(catalog('h'));
+let MAP={};const remap=()=>{MAP={};for(const x of ALL())MAP[x.key]=x};
+const st=k=>S.items[k]||{o:0,w:0,pr:0,pool:'',next:'',note:'',av:''};
+const stw=k=>S.items[k]||(S.items[k]={o:0,w:0,pr:0,pool:'',next:'',note:'',av:''});
+const defPool=it=>it.kind==='w'?'evc':'evw';
+const poolOf=it=>st(it.key).pool||defPool(it);
+function imgSrc(it){const a=st(it.key).av;if(a)return a;if(it.custom||!it.f)return '';return 'img/'+it.f+'.webp'}
+function av(it,cls=''){if(!it)return `<span class="av ${cls}"><b>?</b></span>`;const s=imgSrc(it);return `<span class="av ${cls} r-${base(it.r)}"><b>${esc((it.n||'?').replace(/[「」·]/g,'').slice(0,1))}</b>${s?`<img src="${esc(s)}" alt="" loading="lazy" onerror="this.remove()">`:''}</span>`}
+const nameOf=x=>x.item&&MAP[x.item]?MAP[x.item].n:(x.nm||'未命名');
+
+/* ---------- 規則與計算 ---------- */
+function rule(pid){const r=pid==='stc'?null:(pid==='evc'||(pid==='bk'&&S.set.bk==='char'))?S.set.char:S.set.wheel;return r?{w:num(r.w,50)/100,g:Math.max(0,Math.round(num(r.g,0)))}:{w:1,g:0}}
+const poolKind=pid=>pid==='evc'||pid==='stc'||(pid==='bk'&&S.set.bk==='char')?'w':'h';
+const P=()=>num(S.set.rate,3.03)/100,H=()=>Math.max(1,Math.round(num(S.set.hard,30)));
+const E1=()=>(1-(1-P())**H())/P();
+const Erem=n=>{n=Math.min(Math.max(0,n),H()-1);return (1-(1-P())**(H()-n))/P()};
+function ES(L,r){if(r.g===0)return 1;let e=1;for(let l=r.g-1;l>=L;l--)e=1+(1-r.w)*e;return e}
+let C;
+function compute(virt){
+ const out={pools:{},ssr:[],bySess:{}};
+ const SES=virt?S.sessions.filter(s=>s.id!==virt.id).concat([virt]):S.sessions;
+ for(const p of POOLS){
+  const r=rule(p.id),ini=S.init[p.id]||{p:0,l:0};
+  let total=0,last=-num(ini.p),lastUp=-num(ini.p),loss=num(ini.l),cnt=0,up=0,sum=0,rated=0;
+  const ss=SES.filter(s=>s.pool===p.id).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.at-b.at);
+  for(const s of ss){
+   const list=s.ssr.map((x,i)=>({...x,k:(x.pg-1)*5+x.ps,i})).sort((a,b)=>b.k-a.k);
+   for(const x of list){
+    const abs=total+(s.n-x.k+1),spent=abs-last;
+    const forced=r.g>0&&loss>=r.g;
+    const isUp=r.g>0?(forced||!!x.up):null;
+    const rec={s,x,pool:p.id,abs,spent,isUp,forced,spentUp:isUp?abs-lastUp:null,bad:spent>H()||x.k>s.n||spent<1};
+    if(isUp){loss=0;lastUp=abs;up++}else if(isUp===false)loss++;
+    if(r.g>0)rated++;
+    last=abs;cnt++;sum+=spent;out.ssr.push(rec);(out.bySess[s.id]=out.bySess[s.id]||[]).push(rec);
+   }
+   total+=s.n;
+  }
+  out.pools[p.id]={total,pity:Math.max(0,total-last),loss:Math.min(loss,r.g),cnt,up,rated,sum,avg:cnt?sum/cnt:null,r};
+ }
+ return out;
+}
+function ev(pid,X){
+ const ps=C.pools[pid],r=ps.r,E=E1(),pity=Math.min(ps.pity,H()-1);
+ if(X<=0)return{cur:0,zero:0,worst:0,worst0:0};
+ return{cur:Erem(pity)+(ES(ps.loss,r)-1+(X-1)*ES(0,r))*E,zero:X*ES(0,r)*E,worst:(H()-pity)+(r.g-ps.loss)*H()+(X-1)*(r.g+1)*H(),worst0:X*(r.g+1)*H()};
+}
+function cost(pid,pulls){const t=POOLS.find(p=>p.id===pid).tk;const T=num(S.res[t]);const need=Math.ceil(pulls);const dia=Math.max(0,need-T)*num(S.set.cost,200);return{need,dia,ok:dia<=num(S.res.dia),short:Math.max(0,dia-num(S.res.dia))}}
+const p0=id=>POOLS.find(p=>p.id===id)?.name||'';
+const avail=t=>Math.floor(num(S.res.dia)/num(S.set.cost,200))+num(S.res[t]);
+
+/* ---------- 路由 ---------- */
+const ROUTES={home:['喚醒紀錄','總覽'],log:['登記抽卡','抽完馬上登記'],wakers:['喚醒體','持有與目標'],wheels:['命輪','持有與目標'],records:['紀錄','場次・SSR・卡池收穫'],settings:['設定','資源・參數・備份']};
+function route(){const r=(location.hash||'#home').slice(1);return ROUTES[r]?r:'home'}
+function render(){
+ remap();C=compute();const r=route();
+ $('#ttl').textContent=ROUTES[r][0];$('#sub').textContent=ROUTES[r][1];
+ document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.r===r));
+ $('#view').innerHTML=V[r]();
+ if(r==='wakers'||r==='wheels')drawList();
+}
+addEventListener('hashchange',()=>{closeSheet();render();scrollTo(0,0)});
+
+/* ---------- 總覽 ---------- */
+const V={};
+V.home=()=>{
+ const E=E1();
+ const res=`<section class="pn"><h2>資源<small>點數字可修改</small></h2>
+ <div class="grid3">
+  <label class="stat"><span>鑽石</span><input type="number" inputmode="numeric" data-f="res.dia" value="${S.res.dia}"></label>
+  <label class="stat"><span>活動抽</span><input type="number" inputmode="numeric" data-f="res.evt" value="${S.res.evt}"></label>
+  <label class="stat"><span>常駐抽</span><input type="number" inputmode="numeric" data-f="res.stdt" value="${S.res.stdt}"></label>
+ </div>
+ <p class="sm mute" style="margin:10px 0 0">換算後：活動池可抽 <b class="gold">${fmt(avail('evt'))}</b> 抽，常駐池可抽 <b class="gold">${fmt(avail('stdt'))}</b> 抽</p></section>`;
+ const pools=POOLS.filter(p=>p.id!=='bk'||C.pools.bk.total>0||S.init.bk).map(p=>{const s=C.pools[p.id];const pct=Math.min(100,s.pity/H()*100);
+  return `<div class="stat" style="padding:12px">
+  <div class="row" style="justify-content:space-between"><b style="font-size:17px">${p.name}</b>${s.r.g?`<span class="sm mute">已歪 <span class="pips">${Array.from({length:s.r.g},(_,i)=>`<i class="${i<s.loss?'on':''}"></i>`).join('')}</span></span>`:''}</div>
+  <div class="row sm" style="justify-content:space-between;margin:6px 0 4px"><span>已墊 <b class="gold" style="display:inline;font-size:18px">${s.pity}</b> / ${H()}</span><span class="mute">還要 ≤ ${H()-s.pity} 抽保底</span></div>
+  <div class="bar ${pct>=70?'hot':''}"><i style="width:${pct}%"></i></div>
+  <div class="row sm mute" style="margin-top:6px;gap:14px"><span>累計 ${fmt(s.total)} 抽</span><span>SSR ${s.cnt} 隻</span><span>平均 ${fmt(s.avg,1)} 抽</span></div></div>`}).join('');
+ // 歐非
+ const all=C.ssr;const avg=all.length?all.reduce((a,x)=>a+x.spent,0)/all.length:null;
+ let verdict='還沒有資料',vc='mute';if(avg){const q=avg/E;verdict=q<.85?'歐洲人':q>1.15?'非洲人':'平均水準';vc=q<.85?'gold':q>1.15?'red':'teal'}
+ const upr=(pid,lab)=>{const s=C.pools[pid];if(!s.rated)return '';const exp=1/ES(0,s.r);return `<div class="mb"><span>${lab}</span><div class="bar"><i style="width:${s.up/s.rated*100}%"></i></div><span>${fmt(s.up/s.rated*100)}%<span class="mute">／期望 ${fmt(exp*100)}%</span></span></div>`};
+ const luck=`<section class="pn"><h2>歐非指數</h2>
+ <div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="verdict ${vc}">${verdict}</div><div class="sm mute">共 ${all.length} 隻 SSR</div></div>
+ <div style="text-align:end"><div class="big">${fmt(avg,1)}</div><div class="sm mute">平均出金抽數（期望 ${fmt(E,1)}）</div></div></div>
+ ${upr('evc','角色UP')}${upr('evw','命輪UP')}${upr('stw','常駐定向')}</section>`;
+ // 存糧
+ const plan={};for(const it of ALL()){const s=st(it.key);const g=s.w-s.o;if(g>0){const p=poolOf(it);plan[p]=(plan[p]||0)+g}}
+ let need={evt:0,stdt:0},rows='';
+ for(const p of POOLS){if(!plan[p.id])continue;const e=ev(p.id,plan[p.id]);need[p.tk]+=e.cur;rows+=`<div class="lst"><div class="mid">${p.name}<div class="sm mute">目標還差 ${plan[p.id]} 隻</div></div><div class="rt"><b>${fmt(e.cur)}</b><div class="sm mute">期望抽數</div></div></div>`}
+ const dn=Math.max(0,Math.ceil(need.evt)-num(S.res.evt))*num(S.set.cost)+Math.max(0,Math.ceil(need.stdt)-num(S.res.stdt))*num(S.set.cost);
+ const planH=`<section class="pn"><h2>存糧計畫<small>所有未達成的目標</small></h2>${rows||'<div class="empty">在喚醒體或命輪頁設定「希望持有數」後，這裡會加總計算</div>'}
+ ${rows?`<div class="hr"></div><div class="row" style="justify-content:space-between"><span>扣掉道具後需要</span><b class="big ${dn<=num(S.res.dia)?'teal':'red'}">${fmt(dn)}<span class="sm mute" style="font-family:system-ui"> 鑽</span></b></div>
+ <p class="sm ${dn<=num(S.res.dia)?'teal':'red'}" style="margin:4px 0 0;text-align:end">${dn<=num(S.res.dia)?'目前鑽石足夠（以期望值估算）':'還差 '+fmt(dn-num(S.res.dia))+' 鑽'}</p>`:''}</section>`;
+ // 即將到來
+ const up=ALL().map(it=>({it,s:st(it.key)})).filter(x=>x.s.next&&days(x.s.next)>=0).sort((a,b)=>a.s.next<b.s.next?-1:1).slice(0,6);
+ const upH=`<section class="pn"><h2>即將到來的卡池</h2>${up.length?up.map(({it,s})=>`<button class="it r-${base(it.r)}" data-a="open" data-k="${esc(it.key)}" style="margin-bottom:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:8px 0">${av(it,'xs')}<div class="mid"><div class="nm" style="font-size:16px">${esc(it.n)}</div><div class="sm mute">${s.next}${s.w>s.o?'・還差 '+(s.w-s.o)+' 隻':''}</div></div><div class="rt"><b>${days(s.next)}</b>天後</div></button>`).join(''):'<div class="empty">在角色卡片填「下次卡池時間」就會出現在這裡</div>'}</section>`;
+ // 每月
+ const mon={};for(const s of S.sessions){const m=s.date.slice(0,7);const o=mon[m]=mon[m]||{n:0,tk:0,dia:0};o.n+=s.n;o.tk+=num(s.tk);o.dia+=num(s.dia)}
+ for(const s of S.special){const m=(s.date||'').slice(0,7);if(!m)continue;const o=mon[m]=mon[m]||{n:0,tk:0,dia:0};o.n+=num(s.n)}
+ const ms=Object.keys(mon).sort().slice(-6),mx=Math.max(1,...ms.map(m=>mon[m].n));
+ const monH=`<section class="pn"><h2>每月花費<small>近 6 個月</small></h2>${ms.length?ms.map(m=>`<div class="mb"><span>${m.slice(2).replace('-','/')}</span><div class="bar"><i style="width:${mon[m].n/mx*100}%"></i></div><span>${mon[m].n} 抽</span></div><div class="sm mute" style="margin:-2px 0 8px 4.7em">道具 ${fmt(mon[m].tk)}・鑽石 ${fmt(mon[m].dia)}</div>`).join(''):'<div class="empty">登記抽卡後會自動統計</div>'}</section>`;
+ return res+`<section class="pn"><h2>保底進度</h2><div style="display:grid;gap:10px">${pools}</div></section>`+luck+planH+upH+monH;
+};
+
+/* ---------- 登記 ---------- */
+function draft(){if(!S.draft)S.draft={pool:'evc',banner:'',date:today(),n:10,tk:null,dia:null,ded:true,ssr:[]};return S.draft}
+V.log=()=>{
+ const d=draft(),p=POOLS.find(x=>x.id===d.pool),r=rule(d.pool),tkAuto=Math.min(d.n,num(S.res[p.tk])),tk=d.tk??tkAuto,dia=d.dia??Math.max(0,d.n-tk)*num(S.set.cost);
+ const ps=C.pools[d.pool];
+ const banners=[...new Set(S.sessions.map(s=>s.banner).filter(Boolean))];
+ const orig=d.editId?S.sessions.find(s=>s.id===d.editId):null;
+ const vid=orig?orig.id:'new',CC=compute({id:vid,at:orig?orig.at:Infinity,date:d.date||today(),pool:d.pool,n:d.n,ssr:d.ssr});const info={};
+ for(const h of CC.bySess[vid]||[])info[h.x.i]={abs:h.abs,spent:h.spent,forced:h.forced,ok:h.x.k<=d.n&&h.x.k>=1};
+ const upLab=d.pool==='stw'?['中定向','歪']:['中UP','歪'];
+ const ssrH=d.ssr.map((x,i)=>{const it=MAP[x.item],f=info[i];return `<div class="ssr">
+  <div class="row" style="justify-content:space-between"><b class="gold">第 ${i+1} 隻 SSR</b><button class="btn danger sm" data-a="ssrDel" data-i="${i}">刪除</button></div>
+  <div style="margin-top:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:10px"><label class="f"><span>頁碼</span><div class="step"><button data-a="pg" data-i="${i}" data-d="-1">−</button><input type="number" inputmode="numeric" min="1" data-f="ssr.${i}.pg" value="${x.pg}"><button data-a="pg" data-i="${i}" data-d="1">＋</button></div></label>
+  <label class="f"><span>位置（1 最新）</span><div class="seg pos">${[1,2,3,4,5].map(n=>`<button class="${x.ps===n?'on':''}" data-a="ps" data-i="${i}" data-v="${n}">${n}</button>`).join('')}</div></label></div>
+  <button class="it r-${base(it?.r)}" data-a="pick" data-i="${i}" style="margin:0 0 8px">${av(it,'xs')}<div class="mid"><div class="nm" style="font-size:16px">${esc(it?it.n:(x.nm||'點這裡選擇抽到誰'))}</div>${it?`<div class="realm">${esc(it.r)}</div>`:''}</div><span class="mute">更換 ›</span></button>
+  ${r.g?`<div class="seg">${upLab.map((l,j)=>`<button class="${(!!x.up)===(j===0)?'on':''}" data-a="up" data-i="${i}" data-v="${j===0?1:0}">${l}</button>`).join('')}${f.forced?'<span class="tag up" style="align-self:center">大保底，一定中</span>':''}</div>`:''}
+  <p class="sm ${f.ok?'mute':'red'}" style="margin:8px 0 0">${f.ok?`本池第 <b class="gold">${f.abs}</b> 抽・這隻花了 <b class="gold">${f.spent}</b> 抽${f.spent>H()?'　<span class="red">超過保底，請檢查頁碼與位置</span>':''}`:'頁碼／位置超過這次的抽數了'}</p></div>`}).join('');
+ const editH=orig?`<section class="pn" style="border-color:var(--gold2)"><h2>正在編輯紀錄</h2><p class="sm mute" style="margin:0 0 10px">${orig.date}・${p0(orig.pool)}・${orig.n} 抽。改完按最下面的「儲存修改」，資源和持有數會自動重新計算。</p><button class="btn ghost full" data-a="cancelEdit">取消編輯</button></section>`:'';
+ return editH+`<section class="pn"><h2>卡池</h2><div class="seg">${POOLS.map(x=>`<button class="${x.id===d.pool?'on':''}" data-a="pool" data-v="${x.id}">${x.short}</button>`).join('')}</div>
+ <p class="sm mute" style="margin:10px 0 0">${orig?'（以下為目前整體狀態）':''}目前已墊 <b class="gold">${ps.pity}</b> 抽${r.g?`・已歪 ${ps.loss} 次（${r.g} 次後必中）`:''}</p></section>
+ <section class="pn"><h2>這次抽卡</h2>
+ <div class="grid2"><label class="f"><span>日期</span><input type="date" data-f="d.date" value="${d.date}"></label>
+ <label class="f"><span>卡池名稱（可留空）</span><input type="text" list="bnl" data-f="d.banner" value="${esc(d.banner)}" placeholder="例：長夜君臨"><datalist id="bnl">${banners.map(b=>`<option value="${esc(b)}">`).join('')}</datalist></label></div>
+ <label class="f"><span>這次總共抽了幾抽</span><div class="step"><button data-a="n" data-d="-1">−</button><input type="number" inputmode="numeric" min="1" data-f="d.n" value="${d.n}"><button data-a="n" data-d="1">＋</button></div></label>
+ <div class="seg" style="margin:-2px 0 12px">${[1,10,20,30].map(v=>`<button data-a="nset" data-v="${v}">${v} 抽</button>`).join('')}</div>
+ <div class="grid2"><label class="f"><span>用了幾張${p.tk==='evt'?'活動':'常駐'}抽</span><input type="number" inputmode="numeric" data-f="d.tk" value="${tk}"></label>
+ <label class="f"><span>用了幾鑽</span><input type="number" inputmode="numeric" data-f="d.dia" value="${dia}"></label></div>
+ <label class="row sm" style="min-height:44px"><input type="checkbox" data-f="d.ded" ${d.ded?'checked':''} style="width:22px;height:22px;accent-color:var(--gold)"> 儲存時從資源扣除（目前 ${fmt(S.res[p.tk])} 張、${fmt(S.res.dia)} 鑽）</label></section>
+ <section class="pn"><h2>出了哪些 SSR<small>頁碼 1、位置 1 是最新的</small></h2>${ssrH||'<p class="sm mute" style="margin:0 0 10px">沒出 SSR 就直接儲存，墊的抽數一樣會記下來。</p>'}
+ <button class="btn ghost full" data-a="ssrAdd">＋ 新增一隻 SSR</button></section>
+ <button class="btn pri full" data-a="saveLog" style="min-height:52px;font-size:18px">${orig?'儲存修改':'儲存這次紀錄'}</button>`;
+};
+
+/* ---------- 喚醒體 / 命輪 ---------- */
+function listView(kind){
+ const u=S.ui[kind]=S.ui[kind]||{r:'all',s:'all',o:'pr',q:''};
+ const realmBtns=['all',...REALMS].map(x=>`<button class="${u.r===x?'on':''}" data-a="fr" data-k="${kind}" data-v="${x}">${x==='all'?'全部界域':x}</button>`).join('');
+ const stBtns=[['all','全部'],['own','已持有'],['no','未持有'],['goal','目標未達成']].map(([v,l])=>`<button class="${u.s===v?'on':''}" data-a="fs" data-k="${kind}" data-v="${v}">${l}</button>`).join('');
+ return `<div class="filters"><input type="text" placeholder="搜尋名稱（中、簡、英文皆可）" data-q="${kind}" value="${esc(u.q)}">
+ <div class="seg">${realmBtns}</div><div class="seg">${stBtns}</div>
+ <select data-f="ui.${kind}.o"><option value="pr" ${u.o==='pr'?'selected':''}>依想抽程度排序</option><option value="next" ${u.o==='next'?'selected':''}>依下次卡池時間排序</option><option value="gap" ${u.o==='gap'?'selected':''}>依還差幾隻排序</option><option value="own" ${u.o==='own'?'selected':''}>依持有數排序</option><option value="def" ${u.o==='def'?'selected':''}>依圖鑑順序</option></select></div>
+ <div id="list"></div><button class="btn ghost full" data-a="addCustom" data-k="${kind}">＋ 新增清單上沒有的${kind==='w'?'喚醒體':'命輪'}</button>`;
+}
+V.wakers=()=>listView('w');V.wheels=()=>listView('h');
+function drawList(){
+ const kind=route()==='wakers'?'w':'h',u=S.ui[kind],q=u.q.trim().toLowerCase();
+ let a=catalog(kind).map((it,i)=>({it,i,s:st(it.key)}));
+ a=a.filter(({it,s})=>(u.r==='all'||base(it.r)===u.r)&&(u.s==='all'||(u.s==='own'&&s.o>0)||(u.s==='no'&&s.o<=0)||(u.s==='goal'&&s.w>s.o))&&(!q||[it.n,it.id,it.en].some(v=>v&&v.toLowerCase().includes(q))));
+ const by={pr:(x,y)=>y.s.pr-x.s.pr||x.i-y.i,next:(x,y)=>(x.s.next||'9')<(y.s.next||'9')?-1:(x.s.next||'9')>(y.s.next||'9')?1:x.i-y.i,gap:(x,y)=>(y.s.w-y.s.o)-(x.s.w-x.s.o)||x.i-y.i,own:(x,y)=>y.s.o-x.s.o||x.i-y.i,def:(x,y)=>x.i-y.i};
+ a.sort(by[u.o]||by.def);
+ $('#list').innerHTML=a.length?a.map(({it,s})=>{const g=s.w-s.o,pid=poolOf(it);const e=g>0?ev(pid,g):null;
+  return `<button class="it r-${base(it.r)} ${s.w>0&&g<=0?'done':''}" data-a="open" data-k="${esc(it.key)}">${av(it)}<div class="mid"><div class="nm">${esc(it.n)}</div>
+  <div class="row" style="gap:6px;margin-top:2px"><span class="realm">${esc(it.r)}</span>${s.pr?`<span class="stars">${'★'.repeat(s.pr)}</span>`:''}${s.next?`<span class="tag ${days(s.next)>=0?'g':''}">${days(s.next)>=0?days(s.next)+' 天後':'已過'}</span>`:''}</div>
+  ${e?`<div class="sm mute">還差 ${g} 隻・期望約 <b class="gold">${fmt(e.cur)}</b> 抽</div>`:''}</div>
+  <div class="rt"><b>${s.o}${s.w?' / '+s.w:''}</b>${s.w?'持有 / 目標':'持有'}</div></button>`}).join(''):'<div class="empty">沒有符合的項目</div>';
+}
+
+/* ---------- 詳細 ---------- */
+let SH=null;
+function sheet(html){closeSheet();SH=document.createElement('div');SH.className='sheet';SH.innerHTML=`<div role="dialog" aria-modal="true"><button class="x" data-a="close" aria-label="關閉">×</button>${html}</div>`;document.body.append(SH);SH.addEventListener('click',e=>{if(e.target===SH)closeSheet()})}
+function closeSheet(){SH?.remove();SH=null}
+let openKey=null,tryX=1;
+function detail(k){
+ openKey=k;const it=MAP[k];if(!it)return;const s=st(k),pid=poolOf(it),g=Math.max(0,s.w-s.o),e=ev(pid,g),et=ev(pid,tryX),c=cost(pid,e.cur);
+ const pools=POOLS.filter(p=>poolKind(p.id)===it.kind);
+ const hist=C.ssr.filter(x=>x.x.item===k).sort((a,b)=>a.s.date<b.s.date?1:-1);
+ sheet(`<div class="row" style="gap:14px;align-items:flex-start">${av(it,'lg')}<div class="mid" style="flex:1"><h2 style="font-size:24px">${esc(it.n)}</h2><div class="sm mute">${esc(it.en||'')}</div>
+ <div class="row" style="gap:6px;margin-top:6px"><span class="realm r-${base(it.r)}">${esc(it.r)}</span>${it.ra?`<span class="tag">${esc(it.ra)}</span>`:''}${it.t?`<span class="tag">${esc(it.t)}</span>`:''}${it.std?'<span class="tag g">常駐池有</span>':'<span class="tag">限定</span>'}</div></div></div>
+ <div class="hr"></div>
+ <div class="grid2"><label class="f"><span>目前持有</span><div class="step"><button data-a="inc" data-f="o" data-d="-1">−</button><input type="number" inputmode="numeric" data-f="it.o" value="${s.o}"><button data-a="inc" data-f="o" data-d="1">＋</button></div></label>
+ <label class="f"><span>希望持有</span><div class="step"><button data-a="inc" data-f="w" data-d="-1">−</button><input type="number" inputmode="numeric" data-f="it.w" value="${s.w}"><button data-a="inc" data-f="w" data-d="1">＋</button></div></label></div>
+ <div class="row" style="justify-content:space-between;margin-bottom:10px"><span>離目標還差</span><b class="big ${g?'gold':'teal'}">${g?g+' 隻':(s.w?'已達成':'—')}</b></div>
+ <label class="f"><span>想抽程度</span><div class="seg">${[0,1,2,3].map(n=>`<button class="${s.pr===n?'on':''}" data-a="pr" data-v="${n}">${n?'★'.repeat(n):'不排'}</button>`).join('')}</div></label>
+ <label class="f"><span>預計在哪個池抽</span><select data-f="it.pool">${pools.map(p=>`<option value="${p.id}" ${p.id===pid?'selected':''}>${p.name}</option>`).join('')}</select></label>
+ ${pid==='stc'?'<p class="sm mute" style="margin:-4px 0 10px">常駐角色池是大混抽，無法指定角色，下面的數字是「出這麼多隻任意 SSR」的抽數。</p>':''}
+ ${g?`<h3 class="gold" style="font-size:16px;margin:4px 0 8px">抽到目標（再 ${g} 隻）</h3><div class="ev"><div><b class="gold">${fmt(e.cur)}</b><span>從目前進度算</span></div><div><b>${fmt(e.zero)}</b><span>從零開始算</span></div><div><b class="red">${fmt(e.worst)}</b><span>最壞情況</span></div></div>
+ <p class="sm ${c.ok?'teal':'red'}" style="margin:8px 0 12px">${c.ok?`資源足夠：扣掉道具還要約 ${fmt(c.dia)} 鑽`:`扣掉道具還要約 ${fmt(c.dia)} 鑽，還差 ${fmt(c.short)} 鑽`}</p>`:''}
+ <h3 class="gold" style="font-size:16px;margin:4px 0 8px">試算：再抽 X 隻</h3>
+ <div class="row" style="margin-bottom:8px"><div class="step" style="width:150px"><button data-a="try" data-d="-1">−</button><input type="number" inputmode="numeric" data-f="tryX" value="${tryX}"><button data-a="try" data-d="1">＋</button></div><span class="mute">隻</span></div>
+ <div class="ev"><div><b class="gold">${fmt(et.cur)}</b><span>從目前進度算</span></div><div><b>${fmt(et.zero)}</b><span>從零開始算</span></div><div><b class="red">${fmt(et.worst)}</b><span>最壞情況</span></div></div>
+ <div class="hr"></div>
+ <label class="f"><span>下次卡池時間${s.next?`（${days(s.next)>=0?'還有 '+days(s.next)+' 天':'已過 '+(-days(s.next))+' 天'}）`:''}</span><input type="date" data-f="it.next" value="${s.next||''}"></label>
+ <label class="f"><span>備註</span><textarea data-f="it.note" placeholder="例：等復刻、配隊需要">${esc(s.note)}</textarea></label>
+ <h3 class="gold" style="font-size:16px;margin:4px 0 4px">抽到紀錄</h3>
+ ${hist.length?hist.map(h=>`<div class="lst"><div class="mid">${h.s.date}<div class="sm mute">${POOLS.find(p=>p.id===h.pool).name}${h.s.banner?'・'+esc(h.s.banner):''}</div></div><div class="rt"><b>${h.spent}</b> 抽 ${tagOf(h)}${h.spentUp&&h.spentUp!==h.spent?`<div class="sm mute">到中UP共 ${h.spentUp} 抽</div>`:''}</div></div>`).join(''):'<p class="sm mute">還沒有登記過</p>'}
+ <div class="hr"></div>
+ <div class="row"><label class="btn ghost sm" style="display:inline-flex;align-items:center">換頭像<input type="file" accept="image/*" data-f="avfile" hidden></label>${s.av?'<button class="btn ghost sm" data-a="avReset">還原頭像</button>':''}${it.custom?'<button class="btn danger sm" data-a="delCustom">刪除這個項目</button>':''}</div>`);
+}
+function tagOf(h){if(h.isUp===null)return '';if(h.forced)return '<span class="tag up">大保底</span>';return h.isUp?`<span class="tag up">${h.pool==='stw'?'中定向':'中UP'}</span>`:'<span class="tag off">歪</span>'}
+
+/* ---------- 紀錄 ---------- */
+V.records=()=>{
+ const t=S.ui.rt||'sess';
+ const tabs=`<div class="seg" style="margin-bottom:14px">${[['sess','抽卡場次'],['ssr','SSR 明細'],['ban','卡池收穫']].map(([v,l])=>`<button class="${t===v?'on':''}" data-a="rt" data-v="${v}">${l}</button>`).join('')}</div>`;
+ const pn=id=>POOLS.find(p=>p.id===id)?.name||'';
+ if(t==='sess'){const a=[...S.sessions].sort((x,y)=>x.date<y.date?1:x.date>y.date?-1:y.at-x.at);
+  return tabs+`<section class="pn"><h2>抽卡場次<small>${a.length} 筆</small></h2>${a.length?a.map(s=>`<div class="lst" style="align-items:flex-start"><div class="mid"><b>${s.date}</b>　${pn(s.pool)}<div class="sm mute">${s.banner?esc(s.banner)+'・':''}道具 ${fmt(s.tk)}・鑽石 ${fmt(s.dia)}</div>
+  <div class="row" style="gap:6px;margin-top:4px">${(C.bySess[s.id]||[]).map(h=>`<span class="tag ${h.isUp===false?'off':h.isUp?'up':''}">${esc(nameOf(h.x))} ${h.spent}抽</span>`).join('')||'<span class="sm mute">沒出 SSR</span>'}</div></div>
+  <div class="rt"><b>${s.n}</b> 抽<div class="row" style="gap:6px;margin-top:6px;justify-content:flex-end;flex-wrap:nowrap"><button class="btn sm" data-a="editSess" data-v="${s.id}">編輯</button><button class="btn danger sm" data-a="delSess" data-v="${s.id}">刪除</button></div></div></div>`).join(''):'<div class="empty">還沒有紀錄，到「登記」頁新增第一筆</div>'}</section>`}
+ if(t==='ssr'){const a=[...C.ssr].sort((x,y)=>x.s.date<y.s.date?1:x.s.date>y.s.date?-1:y.abs-x.abs);
+  return tabs+`<section class="pn"><h2>SSR 明細<small>${a.length} 隻</small></h2>${a.length?a.map(h=>{const it=MAP[h.x.item];return `<div class="lst">${av(it,'xs')}<div class="mid"><b>${esc(nameOf(h.x))}</b> ${tagOf(h)}<div class="sm mute">${h.s.date}・${pn(h.pool)}・本池第 ${h.abs} 抽${h.bad?' <span class="red">⚠ 請檢查</span>':''}</div></div>
+  <div class="rt"><b>${h.spent}</b> 抽<div class="sm mute">${h.isUp?'到中UP '+h.spentUp+' 抽':h.isUp===false?'含歪':'　'}</div></div></div>`}).join(''):'<div class="empty">還沒有 SSR 紀錄</div>'}</section>`}
+ // 卡池收穫
+ const g={};for(const s of S.sessions){const k=(s.banner||'（未命名）'+pn(s.pool))+'|'+s.pool;const o=g[k]=g[k]||{name:s.banner||'未命名卡池',pool:pn(s.pool),n:0,dia:0,tk:0,from:s.date,to:s.date,got:[]};o.n+=s.n;o.dia+=num(s.dia);o.tk+=num(s.tk);if(s.date<o.from)o.from=s.date;if(s.date>o.to)o.to=s.date;for(const h of C.bySess[s.id]||[])o.got.push(h)}
+ const auto=Object.values(g).sort((a,b)=>a.to<b.to?1:-1);
+ const sp=[...S.special].sort((a,b)=>(a.date||'')<(b.date||'')?1:-1);
+ return tabs+`<section class="pn"><h2>記錄特殊卡池<small>不計算保底</small></h2>
+ <div class="grid2"><label class="f"><span>日期</span><input type="date" id="spD" value="${today()}"></label><label class="f"><span>卡池名稱</span><input type="text" id="spN" placeholder="例：群星的盛綻"></label></div>
+ <div class="grid2"><label class="f"><span>抽數</span><input type="number" inputmode="numeric" id="spP"></label><label class="f"><span>花費</span><input type="text" id="spC" placeholder="例：課金 990 元"></label></div>
+ <label class="f"><span>抽到什麼</span><textarea id="spR" placeholder="例：莉莉、好運時間 ×2"></textarea></label>
+ <button class="btn full" data-a="spAdd">新增特殊卡池紀錄</button></section>
+ ${sp.length?`<section class="pn"><h2>特殊卡池</h2>${sp.map(s=>`<div class="lst" style="align-items:flex-start"><div class="mid"><b>${esc(s.name||'特殊卡池')}</b> <span class="tag up">特殊</span><div class="sm mute">${esc(s.date)}${s.c?'・'+esc(s.c):''}</div><div style="margin-top:4px;white-space:pre-wrap">${esc(s.r)}</div></div><div class="rt"><b>${fmt(s.n)}</b> 抽<br><button class="btn danger sm" data-a="spDel" data-v="${s.id}" style="margin-top:6px">刪除</button></div></div>`).join('')}</section>`:''}
+ <section class="pn"><h2>一般卡池<small>依卡池名稱自動整理</small></h2>${auto.length?auto.map(o=>`<div class="lst" style="align-items:flex-start"><div class="mid"><b>${esc(o.name)}</b> <span class="tag">${o.pool}</span><div class="sm mute">${o.from}${o.to!==o.from?' ～ '+o.to:''}・道具 ${fmt(o.tk)}・鑽石 ${fmt(o.dia)}</div>
+ <div class="row" style="gap:6px;margin-top:4px">${o.got.map(h=>`<span class="tag ${h.isUp===false?'off':h.isUp?'up':''}">${esc(nameOf(h.x))}</span>`).join('')||'<span class="sm mute">沒出 SSR</span>'}</div></div><div class="rt"><b>${o.n}</b> 抽</div></div>`).join(''):'<div class="empty">登記時填「卡池名稱」，就會依名稱整理在這裡</div>'}</section>`;
+};
+
+/* ---------- 設定 ---------- */
+V.settings=()=>{
+ const s=S.set;
+ return `<section class="pn"><h2>機率與保底</h2>
+ <div class="grid3"><label class="f"><span>SSR 機率 %</span><input type="number" step="0.01" data-f="set.rate" value="${s.rate}"></label><label class="f"><span>小保底抽數</span><input type="number" data-f="set.hard" value="${s.hard}"></label><label class="f"><span>每抽幾鑽</span><input type="number" data-f="set.cost" value="${s.cost}"></label></div>
+ <div class="grid2"><label class="f"><span>角色池中UP機率 %</span><input type="number" step="0.01" data-f="set.char.w" value="${s.char.w}"></label><label class="f"><span>角色池歪幾次後必中</span><input type="number" data-f="set.char.g" value="${s.char.g}"></label>
+ <label class="f"><span>命輪池中UP機率 %</span><input type="number" step="0.01" data-f="set.wheel.w" value="${s.wheel.w}"></label><label class="f"><span>命輪池歪幾次後必中</span><input type="number" data-f="set.wheel.g" value="${s.wheel.g}"></label></div>
+ <label class="f"><span>備用活動池 2 使用的規則</span><div class="seg"><button class="${s.bk==='char'?'on':''}" data-a="bk" data-v="char">角色池規則</button><button class="${s.bk==='wheel'?'on':''}" data-a="bk" data-v="wheel">命輪池規則</button></div></label>
+ <p class="sm mute" style="margin:0">目前：平均每 ${fmt(E1(),1)} 抽出一隻 SSR，活動角色平均 ${fmt(ES(0,rule('evc'))*E1(),1)} 抽、活動命輪平均 ${fmt(ES(0,rule('evw'))*E1(),1)} 抽中一隻UP。</p></section>
+ <section class="pn"><h2>開始記錄前的進度<small>只需設定一次</small></h2><p class="sm mute" style="margin:0 0 10px">開始用這個工具時，各池已經墊了幾抽、歪了幾次。</p>
+ ${POOLS.map(p=>{const i=S.init[p.id]||{p:0,l:0};return `<div class="row" style="margin-bottom:8px;flex-wrap:nowrap"><span style="flex:1">${p.name}</span><label style="width:84px"><span class="sm mute">已墊</span><input type="number" inputmode="numeric" data-f="init.${p.id}.p" value="${i.p}"></label>${rule(p.id).g?`<label style="width:84px"><span class="sm mute">已歪</span><input type="number" inputmode="numeric" data-f="init.${p.id}.l" value="${i.l}"></label>`:'<span style="width:84px"></span>'}</div>`}).join('')}</section>
+ <section class="pn"><h2>備份</h2><p class="sm mute" style="margin:0 0 10px">資料只存在這支手機的瀏覽器裡。清除瀏覽器資料或換手機前，請先匯出備份。</p>
+ <div class="grid2"><button class="btn" data-a="exp">匯出備份</button><label class="btn ghost" style="display:grid;place-items:center">從檔案匯入<input type="file" accept=".json,application/json,text/plain" data-f="impfile" hidden></label></div>
+ <div id="expBox"></div>
+ <details style="margin-top:12px"><summary class="sm mute" style="min-height:44px;display:flex;align-items:center">貼上備份文字匯入</summary><textarea id="impTxt" placeholder="把備份文字貼在這裡"></textarea><button class="btn ghost full" data-a="impTxt" style="margin-top:8px">匯入貼上的備份</button></details></section>
+ <section class="pn"><h2>Google 試算表自動同步<small>自選功能</small></h2>
+ <p class="sm mute" style="margin:0 0 10px">設定後，每次登記都會自動上傳到你自己的 Google 試算表，也能從那裡還原資料。網址和密碼只存在這支手機，不會被匯出或分享。</p>
+ <label class="f"><span>Apps Script 網址（…/exec 結尾）</span><input type="url" id="syUrl" value="${esc(SY.url)}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
+ <label class="f"><span>同步密碼（和程式碼裡設定的一樣）</span><input type="password" id="syKey" value="${esc(SY.key)}" autocomplete="off"></label>
+ <label class="row sm" style="min-height:44px"><input type="checkbox" id="syAuto" ${SY.auto?'checked':''} style="width:22px;height:22px;accent-color:var(--gold)"> 每次變更後自動上傳</label>
+ <div class="grid2" style="margin-top:6px"><button class="btn" data-a="syUp">儲存設定並上傳</button><button class="btn ghost" data-a="syDown">從雲端還原</button></div>
+ <p class="sm ${SY.msg?'red':'teal'}" style="margin:10px 0 0">${SY.msg?esc(SY.msg):SY.last?'上次同步：'+esc(SY.last):'尚未同步'}</p></section>
+ <section class="pn"><h2>貼到 Google 試算表</h2><p class="sm mute" style="margin:0 0 10px">複製成表格後，到 Google 試算表點一下 A1 貼上，會自動分成欄位。</p>
+ <div class="grid2"><button class="btn ghost" data-a="tsv" data-v="sess">複製抽卡場次</button><button class="btn ghost" data-a="tsv" data-v="ssr">複製 SSR 明細</button></div><div id="tsvBox"></div></section>
+ <section class="pn"><h2>清除資料</h2><button class="btn danger full" data-a="reset">清除所有資料</button></section>
+ <p class="sm mute" style="text-align:center">喚醒體與命輪資料、圖片整理自 <a class="gold" href="https://morimens.huijiwiki.com/" target="_blank" rel="noopener">忘卻前夜中文維基（灰機wiki）</a>，CC BY-NC-SA 4.0</p>`;
+};
+
+/* ---------- 對話框 ---------- */
+function ask(msg,ok,extra=''){sheet(`<h2 style="font-size:20px;margin:6px 0 12px">${msg}</h2>${extra}<div class="grid2" style="margin-top:14px"><button class="btn ghost" data-a="close">取消</button><button class="btn danger" id="askOk">確定</button></div>`);$('#askOk').onclick=()=>{ok();closeSheet()}}
+function picker(i){
+ const d=draft(),kind=poolKind(d.pool);let showAll=d.pool!=='stc'&&d.pool!=='stw';
+ const draw=q=>{const list=catalog(kind).filter(it=>(showAll||it.std||it.custom)&&(!q||[it.n,it.id,it.en].some(v=>v&&v.toLowerCase().includes(q.toLowerCase()))));
+  $('#pk').innerHTML=list.map(it=>`<button data-a="pk" data-k="${esc(it.key)}">${av(it)}<span>${esc(it.n)}</span></button>`).join('')||'<div class="empty">找不到</div>'};
+ sheet(`<h2 style="font-size:20px;margin:6px 0 10px">抽到誰？</h2><input type="text" id="pkq" placeholder="搜尋名稱">
+ ${d.pool==='stc'||d.pool==='stw'?'<label class="row sm" style="min-height:44px"><input type="checkbox" id="pkall" style="width:22px;height:22px;accent-color:var(--gold)"> 也顯示限定的</label>':''}
+ <div class="pick" id="pk" style="margin-top:10px"></div><div class="hr"></div><label class="f"><span>清單上沒有？直接輸入名稱</span><input type="text" id="pkn"></label><button class="btn ghost full" data-a="pkName">使用這個名稱</button>`);
+ SH.dataset.i=i;draw('');$('#pkq').oninput=e=>draw(e.target.value);const ch=$('#pkall');if(ch)ch.onchange=()=>{showAll=ch.checked;draw($('#pkq').value)};
+}
+function addCustom(kind){sheet(`<h2 style="font-size:20px;margin:6px 0 12px">新增${kind==='w'?'喚醒體':'命輪'}</h2>
+ <label class="f"><span>名稱</span><input type="text" id="cuN"></label><label class="f"><span>界域</span><select id="cuR">${REALMS.map(r=>`<option>${r}</option>`).join('')}<option>其他</option></select></label>
+ <label class="row sm" style="min-height:44px"><input type="checkbox" id="cuS" style="width:22px;height:22px;accent-color:var(--gold)"> 常駐池有這個${kind==='w'?'角色':'命輪'}</label>
+ <button class="btn pri full" id="cuOk" style="margin-top:8px">新增</button>`);
+ $('#cuOk').onclick=()=>{const n=$('#cuN').value.trim();if(!n)return toast('請輸入名稱');S.custom[kind].push({id:'c'+Date.now(),n,r:$('#cuR').value,std:$('#cuS').checked});save();closeSheet();render();toast('已新增')}}
+
+/* ---------- 事件 ---------- */
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,d=S.draft,i=+b.dataset.i;
+ const re=()=>{save();render()};
+ switch(a){
+  case 'close':closeSheet();break;
+  case 'pool':draft().pool=b.dataset.v;d&&(d.tk=null,d.dia=null);for(const x of draft().ssr){x.item=null;x.nm=''}re();break;
+  case 'n':draft().n=Math.max(1,draft().n+ +b.dataset.d);d.tk=null;d.dia=null;re();break;
+  case 'nset':draft().n=+b.dataset.v;d.tk=null;d.dia=null;re();break;
+  case 'ssrAdd':draft().ssr.push({pg:1,ps:1,item:null,nm:'',up:true});re();break;
+  case 'ssrDel':d.ssr.splice(i,1);re();break;
+  case 'pg':d.ssr[i].pg=Math.max(1,d.ssr[i].pg+ +b.dataset.d);re();break;
+  case 'ps':d.ssr[i].ps=+b.dataset.v;re();break;
+  case 'up':d.ssr[i].up=b.dataset.v==='1';re();break;
+  case 'pick':picker(i);break;
+  case 'pk':{const j=+SH.dataset.i,it=MAP[b.dataset.k];d.ssr[j].item=b.dataset.k;d.ssr[j].nm='';if(rule(d.pool).g)d.ssr[j].up=d.pool==='stw'?true:!(d.pool==='evc'&&it.std);closeSheet();re();break}
+  case 'pkName':{const n=$('#pkn').value.trim();if(!n)return;const j=+SH.dataset.i;d.ssr[j].item=null;d.ssr[j].nm=n;closeSheet();re();break}
+  case 'saveLog':saveLog();break;
+  case 'editSess':{const s=S.sessions.find(x=>x.id===+b.dataset.v);if(!s)break;S.draft={editId:s.id,pool:s.pool,banner:s.banner||'',date:s.date,n:s.n,tk:num(s.tk),dia:num(s.dia),ded:!!s.ded,ssr:s.ssr.map(x=>({...x}))};save();location.hash='#log';break}
+  case 'cancelEdit':S.draft=null;re();toast('已取消編輯');break;
+  case 'tsv':copyTSV(b.dataset.v);break;
+  case 'syUp':SY.url=$('#syUrl').value.trim();SY.key=$('#syKey').value;SY.auto=$('#syAuto').checked;saveSY();toast('上傳中…');syncUp(true);break;
+  case 'syDown':SY.url=$('#syUrl').value.trim();SY.key=$('#syKey').value;saveSY();toast('讀取雲端備份中…');syncDown();break;
+  case 'fr':S.ui[b.dataset.k].r=b.dataset.v;re();break;
+  case 'fs':S.ui[b.dataset.k].s=b.dataset.v;re();break;
+  case 'open':tryX=1;detail(b.dataset.k);break;
+  case 'inc':{const s=stw(openKey),f=b.dataset.f;s[f]=Math.max(0,num(s[f])+ +b.dataset.d);save();remap();C=compute();detail(openKey);render0();break}
+  case 'pr':stw(openKey).pr=+b.dataset.v;save();detail(openKey);render0();break;
+  case 'try':tryX=Math.max(1,tryX+ +b.dataset.d);detail(openKey);break;
+  case 'avReset':stw(openKey).av='';save();detail(openKey);render0();break;
+  case 'delCustom':{const [k,id]=openKey.split('|');ask('刪除這個項目？',()=>{S.custom[k]=S.custom[k].filter(x=>x.id!==id);delete S.items[openKey];re()});break}
+  case 'addCustom':addCustom(b.dataset.k);break;
+  case 'rt':S.ui.rt=b.dataset.v;re();break;
+  case 'delSess':{const s=S.sessions.find(x=>x.id===+b.dataset.v);if(!s)break;ask('刪除這筆抽卡紀錄？',()=>{
+    if($('#rf')?.checked){const t=POOLS.find(p=>p.id===s.pool).tk;S.res[t]=num(S.res[t])+num(s.tk);S.res.dia=num(S.res.dia)+num(s.dia)}
+    if($('#ro')?.checked)for(const x of s.ssr)if(x.item){const o=stw(x.item);o.o=Math.max(0,o.o-1)}
+    S.sessions=S.sessions.filter(x=>x!==s);re();toast('已刪除')},
+   `<p class="sm mute">${s.date}・${POOLS.find(p=>p.id===s.pool).name}・${s.n} 抽</p><label class="row sm" style="min-height:44px"><input type="checkbox" id="rf" ${s.ded?'checked':''} style="width:22px;height:22px;accent-color:var(--gold)"> 把用掉的道具和鑽石加回資源</label><label class="row sm" style="min-height:44px"><input type="checkbox" id="ro" checked style="width:22px;height:22px;accent-color:var(--gold)"> 抽到的項目持有數 −1</label>`);break}
+  case 'spAdd':{const n=$('#spN').value.trim(),r=$('#spR').value.trim();if(!n&&!r)return toast('請至少填卡池名稱或抽到什麼');S.special.push({id:S.seq++,date:$('#spD').value,name:n,n:num($('#spP').value),c:$('#spC').value.trim(),r});re();toast('已新增');break}
+  case 'spDel':ask('刪除這筆特殊卡池紀錄？',()=>{S.special=S.special.filter(x=>x.id!==+b.dataset.v);re()});break;
+  case 'bk':S.set.bk=b.dataset.v;re();break;
+  case 'exp':exportData();break;
+  case 'copy':navigator.clipboard?.writeText($('#expT').value).then(()=>toast('已複製'),()=>{$('#expT').select();toast('請手動複製')});break;
+  case 'impTxt':importData($('#impTxt').value);break;
+  case 'reset':ask('確定清除所有資料？這個動作無法復原',()=>{S=DEF();re();toast('已清除')},'<p class="sm red">建議先匯出備份。</p>');break;
+ }
+});
+function render0(){if(route()==='wakers'||route()==='wheels')drawList();}
+document.addEventListener('input',e=>{const q=e.target.dataset.q;if(q){S.ui[q].q=e.target.value;drawList();save()}});
+document.addEventListener('change',e=>{
+ const el=e.target,f=el.dataset.f;if(!f)return;
+ const v=el.type==='checkbox'?el.checked:el.value;
+ if(f==='avfile'){const file=el.files[0];if(!file)return;const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),s=160/Math.max(im.width,im.height);c.width=Math.round(im.width*Math.min(1,s));c.height=Math.round(im.height*Math.min(1,s));c.getContext('2d').drawImage(im,0,0,c.width,c.height);stw(openKey).av=c.toDataURL('image/jpeg',.85);save();remap();detail(openKey);render0()};im.src=fr.result};fr.readAsDataURL(file);return}
+ if(f==='impfile'){const file=el.files[0];if(!file)return;file.text().then(importData);return}
+ if(f==='tryX'){tryX=Math.max(1,Math.round(num(v,1)));detail(openKey);return}
+ if(f.startsWith('it.')){const s=stw(openKey),k=f.slice(3);s[k]=(k==='o'||k==='w')?Math.max(0,Math.round(num(v))):v;save();C=compute();detail(openKey);render0();return}
+ if(f.startsWith('d.')){const d=draft(),k=f.slice(2);if(k==='n'){d.n=Math.max(1,Math.round(num(v,1)));d.tk=null;d.dia=null}else if(k==='tk'||k==='dia')d[k]=Math.max(0,num(v));else d[k]=v;save();render();return}
+ if(f.startsWith('ssr.')){const [,i,k]=f.split('.');draft().ssr[+i][k]=Math.max(1,Math.round(num(v,1)));save();render();return}
+ const path=f.split('.');let o=S;for(let j=0;j<path.length-1;j++){o=o[path[j]]=o[path[j]]||{}}
+ const last=path[path.length-1];o[last]=(el.type==='number')?num(v):v;save();render();
+});
+function saveLog(){
+ const d=draft(),p=POOLS.find(x=>x.id===d.pool);
+ if(!(d.n>=1))return toast('請填這次抽了幾抽');
+ for(const [j,x] of d.ssr.entries()){const k=(x.pg-1)*5+x.ps;if(k>d.n)return toast(`第 ${j+1} 隻 SSR 的位置超過這次的抽數`);if(!x.item&&!x.nm)return toast(`第 ${j+1} 隻 SSR 還沒選是誰`)}
+ const ks=d.ssr.map(x=>(x.pg-1)*5+x.ps);if(new Set(ks).size!==ks.length)return toast('有兩隻 SSR 的頁碼和位置重複了');
+ const tk=d.tk??Math.min(d.n,num(S.res[p.tk])),dia=d.dia??Math.max(0,d.n-tk)*num(S.set.cost);
+ const old=d.editId?S.sessions.find(x=>x.id===d.editId):null;
+ if(old){if(old.ded){const t=POOLS.find(q=>q.id===old.pool).tk;S.res[t]=num(S.res[t])+num(old.tk);S.res.dia=num(S.res.dia)+num(old.dia)}for(const x of old.ssr)if(x.item){const o=stw(x.item);o.o=Math.max(0,o.o-1)}}
+ const s={id:old?old.id:S.seq++,at:old?old.at:Date.now(),date:d.date||today(),pool:d.pool,banner:(d.banner||'').trim(),n:d.n,tk,dia,ded:d.ded,ssr:d.ssr.map(x=>({pg:x.pg,ps:x.ps,item:x.item,nm:x.nm,up:!!x.up}))};
+ if(old)S.sessions[S.sessions.indexOf(old)]=s;else S.sessions.push(s);
+ if(d.ded){S.res[p.tk]=Math.max(0,num(S.res[p.tk])-tk);S.res.dia=Math.max(0,num(S.res.dia)-dia)}
+ for(const x of s.ssr)if(x.item)stw(x.item).o=num(st(x.item).o)+1;
+ S.draft={pool:d.pool,banner:old?'':d.banner,date:today(),n:10,tk:null,dia:null,ded:d.ded,ssr:[]};
+ save();C=compute();
+ const got=(C.bySess[s.id]||[]).map(h=>`${nameOf(h.x)}（${h.spent} 抽）`).join('、');
+ if(old){toast('已儲存修改');location.hash='#records';render();return}
+ toast(got?'已登記：'+got:`已登記 ${s.n} 抽，目前墊 ${C.pools[s.pool].pity} 抽`);render();
+}
+function tableRows(kind){let rows;
+ if(kind==='sess')rows=[['日期','卡池','卡池名稱','抽數','道具','鑽石','抽到']].concat([...S.sessions].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.at-b.at).map(s=>[s.date,p0(s.pool),s.banner,s.n,num(s.tk),num(s.dia),(C.bySess[s.id]||[]).map(h=>nameOf(h.x)).join('、')]));
+ else rows=[['日期','卡池','卡池名稱','名稱','本池第幾抽','花費抽數（含歪）','到中UP抽數','結果']].concat([...C.ssr].sort((a,b)=>a.pool<b.pool?-1:a.pool>b.pool?1:a.abs-b.abs).map(h=>[h.s.date,p0(h.pool),h.s.banner,nameOf(h.x),h.abs,h.spent,h.spentUp??'',h.isUp===null?'':h.forced?'大保底':h.isUp?'中UP':'歪']));
+ return rows}
+function copyTSV(kind){const cell=v=>String(v??'').replace(/[\t\n\r]+/g,' ');
+ const txt=tableRows(kind).map(r=>r.map(cell).join('\t')).join('\n');
+ const show=()=>{$('#tsvBox').innerHTML=`<p class="sm mute" style="margin:10px 0 6px">沒有自動複製的話，全選下面的文字再複製：</p><textarea readonly>${esc(txt)}</textarea>`};
+ if(navigator.clipboard?.writeText)navigator.clipboard.writeText(txt).then(()=>toast('已複製，到 Google 試算表點 A1 貼上'),show);else show();
+}
+function exportData(){
+ const txt=JSON.stringify(S);const name='忘卻前夜抽卡備份-'+today()+'.json';
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.append(a);a.click();a.remove()}catch(e){}
+ $('#expBox').innerHTML=`<p class="sm mute" style="margin:12px 0 6px">如果沒有自動下載，可以複製下面的文字另存：</p><textarea id="expT" readonly>${esc(txt)}</textarea><button class="btn ghost full" data-a="copy" style="margin-top:8px">複製備份文字</button>`;
+}
+function importData(t){try{const o=JSON.parse(t);if(!o||!Array.isArray(o.sessions))throw 0;ask('用這份備份取代目前的資料？',()=>{S=Object.assign(DEF(),o);S.set=Object.assign(DEF().set,o.set);S.res=Object.assign(DEF().res,o.res);S.ui=S.ui||{};save();render();toast('已匯入')},`<p class="sm mute">備份內有 ${o.sessions.length} 筆抽卡紀錄。</p>`)}catch(e){toast('這不是有效的備份')}}
+render();
+}
+</script>
+</body>
+</html>
