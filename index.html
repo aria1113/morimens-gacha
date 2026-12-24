@@ -45,8 +45,8 @@ main{max-width:620px;margin:auto;padding:14px 14px 24px}
 <nav class="tabs" id="tabs">
 <a href="#home" data-r="home"><svg viewBox="0 0 24 24"><path d="M12 3l8 6v11H4V9z"/><path d="M9 20v-6h6v6"/></svg>總覽</a>
 <a href="#log" data-r="log"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg>登記</a>
-<a href="#wakers" data-r="wakers"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>喚醒體</a>
-<a href="#wheels" data-r="wheels"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 4v5M12 15v5M4 12h5M15 12h5"/></svg>命輪</a>
+<a href="#wakers" data-r="wakers"><svg viewBox="0 0 24 24"><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1z"/><path d="M12 6v14"/></svg>圖鑑</a>
+<a href="#shop" data-r="shop"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>商店</a>
 <a href="#records" data-r="records"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></svg>紀錄</a>
 <a href="#settings" data-r="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>設定</a>
 </nav>
@@ -108,6 +108,8 @@ label.f>span{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 .it{display:flex;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 10%,var(--p1)),var(--p1) 45%);margin-bottom:8px;cursor:pointer;width:100%;text-align:start;color:inherit}
 .it .nm{font-family:var(--serif);font-weight:800;font-size:17px;line-height:1.2}
 .it .mid{flex:1}
+.sim{width:48px;height:48px;flex:none;border-radius:4px;border:1px solid var(--line);background:var(--p2,#1a1418);object-fit:cover;display:inline-block}
+.lst .sim{margin-inline-end:10px}
 .it .rt{text-align:end;font-size:13px;color:var(--mute);line-height:1.35}
 .it .rt b{display:block;font-family:var(--serif);font-size:20px;color:var(--ink)}
 .it.done .rt b{color:var(--teal)}
@@ -147,10 +149,11 @@ const POOLS=[
  {id:'evc',name:'活動角色池',short:'活動角色',tk:'evt'},
  {id:'evw',name:'活動命輪池',short:'活動命輪',tk:'evt'},
  {id:'bk',name:'備用活動池 2',short:'備用池2',tk:'evt'},
+ {id:'mix',name:'角色命輪混池',short:'混池',tk:'evt'},
  {id:'stc',name:'常駐角色池',short:'常駐角色',tk:'stdt'},
  {id:'stw',name:'常駐命輪池',short:'常駐命輪',tk:'stdt'}];
 const REALMS=['混沌','深海','血肉','超維'];
-const DEF=()=>({v:1,res:{dia:0,evt:0,stdt:0},set:{rate:3.03,hard:30,cost:200,char:{w:33.33,g:2},wheel:{w:50,g:1},bk:'char'},init:{},items:{},custom:{w:[],h:[]},sessions:[],special:[],draft:null,seq:1,ui:{}});
+const DEF=()=>({v:1,res:{dia:0,evt:0,stdt:0},set:{rate:3.03,hard:30,cost:200,char:{w:33.33,g:2},wheel:{w:50,g:1},mix:{w:33.33,g:1},bk:'char'},init:{},items:{},custom:{w:[],h:[]},sessions:[],special:[],draft:null,seq:1,ui:{}});
 let S=DEF();
 try{const t=localStorage.getItem(KEY);if(t){const o=JSON.parse(t);S=Object.assign(DEF(),o);S.set=Object.assign(DEF().set,o.set);S.res=Object.assign(DEF().res,o.res);S.ui=S.ui||{}}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('無法儲存到這個瀏覽器，請記得匯出備份')}autoSync()};
@@ -197,9 +200,13 @@ function imgSrc(it){const a=st(it.key).av;if(a)return a;if(it.custom||!it.f)retu
 function av(it,cls=''){if(!it)return `<span class="av ${cls}"><b>?</b></span>`;const s=imgSrc(it);return `<span class="av ${cls} r-${base(it.r)}"><b>${esc((it.n||'?').replace(/[「」·]/g,'').slice(0,1))}</b>${s?`<img src="${esc(s)}" alt="" loading="lazy" onerror="this.remove()">`:''}</span>`}
 const nameOf=x=>x.item&&MAP[x.item]?MAP[x.item].n:(x.nm||'未命名');
 
+/* ---------- 啟數／疊數 ---------- */
+const UNIT={w:'隻',h:'張'};
+function lvTxt(n,kind){n=Math.round(num(n));if(n<=0)return '未持有';const L=n-1,u=kind==='w'?'啟':'疊';if(L<=3)return L+u;const p=Math.min(L-3,12);return '+'+p+(kind==='w'?(p>=12?' 法則':p>=4?' 超限':''):'')+(n>16?'（超過 16）':'')}
+const cmOf=kind=>(S.ui.cm||{})[kind]||'n';
 /* ---------- 規則與計算 ---------- */
-function rule(pid){const r=pid==='stc'?null:(pid==='evc'||(pid==='bk'&&S.set.bk==='char'))?S.set.char:S.set.wheel;return r?{w:num(r.w,50)/100,g:Math.max(0,Math.round(num(r.g,0)))}:{w:1,g:0}}
-const poolKind=pid=>pid==='evc'||pid==='stc'||(pid==='bk'&&S.set.bk==='char')?'w':'h';
+function rule(pid){const r=pid==='stc'?null:pid==='mix'?S.set.mix:(pid==='evc'||(pid==='bk'&&S.set.bk==='char'))?S.set.char:S.set.wheel;return r?{w:num(r.w,50)/100,g:Math.max(0,Math.round(num(r.g,0)))}:{w:1,g:0}}
+const poolKind=pid=>pid==='mix'?'x':pid==='evc'||pid==='stc'||(pid==='bk'&&S.set.bk==='char')?'w':'h';
 const P=()=>num(S.set.rate,3.03)/100,H=()=>Math.max(1,Math.round(num(S.set.hard,30)));
 const E1=()=>(1-(1-P())**H())/P();
 const Erem=n=>{n=Math.min(Math.max(0,n),H()-1);return (1-(1-P())**(H()-n))/P()};
@@ -210,7 +217,7 @@ function compute(virt){
  const SES=virt?S.sessions.filter(s=>s.id!==virt.id).concat([virt]):S.sessions;
  for(const p of POOLS){
   const r=rule(p.id),ini=S.init[p.id]||{p:0,l:0};
-  let total=0,last=-num(ini.p),lastUp=-num(ini.p),loss=num(ini.l),cnt=0,up=0,sum=0,rated=0,offs=[];
+  let sk='',sc=0,total=0,last=-num(ini.p),lastUp=-num(ini.p),loss=num(ini.l),cnt=0,up=0,sum=0,rated=0,offs=[];
   const ss=SES.filter(s=>s.pool===p.id).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.at-b.at);
   for(const s of ss){
    const list=s.ssr.map((x,i)=>({...x,k:(x.pg-1)*5+x.ps-num(s.off),i})).sort((a,b)=>b.k-a.k);
@@ -219,13 +226,13 @@ function compute(virt){
     const forced=r.g>0&&loss>=r.g;
     const isUp=r.g>0?(forced||!!x.up):null;
     const rec={s,x,pool:p.id,abs,spent,isUp,forced,spentUp:isUp?abs-lastUp:null,offs:isUp?offs:null,bad:spent>H()||x.k>s.n||x.k<1||spent<1};
-    if(isUp){loss=0;lastUp=abs;up++;offs=[]}else if(isUp===false){loss++;offs=offs.concat([rec])}
+    if(isUp){loss=0;lastUp=abs;up++;offs=[];if(p.id==='mix'){const k=MAP[x.item]?.kind||'';if(k){if(k===sk)sc++;else{sk=k;sc=1}}}}else if(isUp===false){loss++;offs=offs.concat([rec])}
     if(r.g>0)rated++;
     last=abs;cnt++;sum+=spent;out.ssr.push(rec);(out.bySess[s.id]=out.bySess[s.id]||[]).push(rec);
    }
    total+=s.n;
   }
-  out.pools[p.id]={total,pity:Math.max(0,total-last),loss:Math.min(loss,r.g),cnt,up,rated,sum,avg:cnt?sum/cnt:null,r};
+  out.pools[p.id]={total,pity:Math.max(0,total-last),loss:Math.min(loss,r.g),cnt,up,rated,sum,avg:cnt?sum/cnt:null,r,sk,sc};
  }
  return out;
 }
@@ -239,12 +246,13 @@ const p0=id=>POOLS.find(p=>p.id===id)?.name||'';
 const avail=t=>Math.floor(num(S.res.dia)/num(S.set.cost,200))+num(S.res[t]);
 
 /* ---------- 路由 ---------- */
-const ROUTES={home:['喚醒紀錄','總覽'],log:['登記抽卡','抽完馬上登記'],wakers:['喚醒體','持有與目標'],wheels:['命輪','持有與目標'],records:['紀錄','場次・SSR・卡池收穫'],settings:['設定','資源・參數・備份']};
+const ROUTES={home:['喚醒紀錄','總覽'],log:['登記抽卡','抽完馬上登記'],wakers:['喚醒體','持有與目標'],wheels:['命輪','持有與目標'],shop:['商店','兌換規劃'],records:['紀錄','場次・SSR・卡池收穫'],settings:['設定','資源・參數・備份']};
 function route(){const r=(location.hash||'#home').slice(1);return ROUTES[r]?r:'home'}
 function render(){
+ shopInit();shopReset();
  remap();C=compute();const r=route();
  $('#ttl').textContent=ROUTES[r][0];$('#sub').textContent=ROUTES[r][1];
- document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.r===r));
+ document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.r===r||(a.dataset.r==='wakers'&&r==='wheels')));
  $('#view').innerHTML=V[r]();
  if(r==='wakers'||r==='wheels')drawList();
 }
@@ -266,7 +274,7 @@ V.home=()=>{
   <div class="row" style="justify-content:space-between"><b style="font-size:17px">${p.name}</b>${s.r.g?`<span class="sm mute">已歪 <span class="pips">${Array.from({length:s.r.g},(_,i)=>`<i class="${i<s.loss?'on':''}"></i>`).join('')}</span></span>`:''}</div>
   <div class="row sm" style="justify-content:space-between;margin:6px 0 4px"><span>已墊 <b class="gold" style="display:inline;font-size:18px">${s.pity}</b> / ${H()}</span><span class="mute">還要 ≤ ${H()-s.pity} 抽保底</span></div>
   <div class="bar ${pct>=70?'hot':''}"><i style="width:${pct}%"></i></div>
-  <div class="row sm mute" style="margin-top:6px;gap:14px"><span>累計 ${fmt(s.total)} 抽</span><span>SSR ${s.cnt} 隻</span><span>平均 ${fmt(s.avg,1)} 抽</span></div></div>`}).join('');
+  <div class="row sm mute" style="margin-top:6px;gap:14px"><span>累計 ${fmt(s.total)} 抽</span><span>SSR ${s.cnt} 隻</span><span>平均 ${fmt(s.avg,1)} 抽</span></div>${p.id==='mix'?`<div class="sm" style="margin-top:6px">${s.sk?`已連續 ${s.sc} 次中UP都是${s.sk==='w'?'喚醒體':'命輪'}${s.sc>=2?`，下次中UP必定是<b class="gold" style="display:inline;font-size:inherit">${s.sk==='w'?'推薦命輪':'喚醒體'}</b>`:''}`:'<span class="mute">連續 2 次中UP都是喚醒體，下次中UP必定是命輪；反過來也一樣</span>'}</div>`:''}</div>`}).join('');
  // 歐非
  const all=C.ssr;const avg=all.length?all.reduce((a,x)=>a+x.spent,0)/all.length:null;
  let verdict='還沒有資料',vc='mute';if(avg){const q=avg/E;verdict=q<.85?'歐洲人':q>1.15?'非洲人':'平均水準';vc=q<.85?'gold':q>1.15?'red':'teal'}
@@ -343,7 +351,7 @@ function listView(kind){
  const u=S.ui[kind]=S.ui[kind]||{r:'all',s:'all',o:'pr',q:''};
  const realmBtns=['all',...REALMS].map(x=>`<button class="${u.r===x?'on':''}" data-a="fr" data-k="${kind}" data-v="${x}">${x==='all'?'全部界域':x}</button>`).join('');
  const stBtns=[['all','全部'],['own','已持有'],['no','未持有'],['goal','目標未達成']].map(([v,l])=>`<button class="${u.s===v?'on':''}" data-a="fs" data-k="${kind}" data-v="${v}">${l}</button>`).join('');
- return `<div class="filters"><input type="text" placeholder="搜尋名稱（中、簡、英文皆可）" data-q="${kind}" value="${esc(u.q)}">
+ return `<div class="seg" style="margin-bottom:12px"><button class="${kind==='w'?'on':''}" data-a="go" data-v="#wakers" style="flex:1">喚醒體</button><button class="${kind==='h'?'on':''}" data-a="go" data-v="#wheels" style="flex:1">命輪</button></div><div class="filters"><input type="text" placeholder="搜尋名稱（中、簡、英文皆可）" data-q="${kind}" value="${esc(u.q)}">
  <div class="seg">${realmBtns}</div><div class="seg">${stBtns}</div>
  <select data-f="ui.${kind}.o"><option value="pr" ${u.o==='pr'?'selected':''}>依想抽程度排序</option><option value="next" ${u.o==='next'?'selected':''}>依下次卡池時間排序</option><option value="gap" ${u.o==='gap'?'selected':''}>依還差幾隻排序</option><option value="own" ${u.o==='own'?'selected':''}>依持有數排序</option><option value="def" ${u.o==='def'?'selected':''}>依圖鑑順序</option></select></div>
  <div id="list"></div><button class="btn ghost full" data-a="addCustom" data-k="${kind}">＋ 新增清單上沒有的${kind==='w'?'喚醒體':'命輪'}</button>`;
@@ -358,8 +366,8 @@ function drawList(){
  $('#list').innerHTML=a.length?a.map(({it,s})=>{const g=s.w-s.o,pid=poolOf(it);const e=g>0?ev(pid,g):null;
   return `<button class="it r-${base(it.r)} ${s.w>0&&g<=0?'done':''}" data-a="open" data-k="${esc(it.key)}">${av(it)}<div class="mid"><div class="nm">${esc(it.n)}</div>
   <div class="row" style="gap:6px;margin-top:2px"><span class="realm">${esc(it.r)}</span>${s.pr?`<span class="stars">${'★'.repeat(s.pr)}</span>`:''}${s.next?`<span class="tag ${days(s.next)>=0?'g':''}">${days(s.next)>=0?days(s.next)+' 天後':'已過'}</span>`:''}</div>
-  ${e?`<div class="sm mute">還差 ${g} 隻・期望約 <b class="gold">${fmt(e.cur)}</b> 抽</div>`:''}</div>
-  <div class="rt"><b>${s.o}${s.w?' / '+s.w:''}</b>${s.w?'持有 / 目標':'持有'}</div></button>`}).join(''):'<div class="empty">沒有符合的項目</div>';
+  ${e?`<div class="sm mute">還差 ${g} ${UNIT[kind]}・期望約 <b class="gold">${fmt(e.cur)}</b> 抽</div>`:''}</div>
+  <div class="rt"><b>${s.o}${s.w?' / '+s.w:''}</b>${s.w?'持有 / 目標':'持有'}${s.o>0||s.w>0?`<div class="gold">${s.o>0?lvTxt(s.o,kind):'未持有'}${s.w?' / '+lvTxt(s.w,kind):''}</div>`:''}</div></button>`}).join(''):'<div class="empty">沒有符合的項目</div>';
 }
 
 /* ---------- 詳細 ---------- */
@@ -369,14 +377,16 @@ function closeSheet(){SH?.remove();SH=null}
 let openKey=null,tryX=1;
 function detail(k){
  openKey=k;const it=MAP[k];if(!it)return;const s=st(k),pid=poolOf(it),g=Math.max(0,s.w-s.o),e=ev(pid,g),et=ev(pid,tryX),c=cost(pid,e.cur);
- const pools=POOLS.filter(p=>poolKind(p.id)===it.kind);
+ const pools=POOLS.filter(p=>poolKind(p.id)===it.kind||poolKind(p.id)==='x');
  const hist=C.ssr.filter(x=>x.x.item===k).sort((a,b)=>a.s.date<b.s.date?1:-1);
  sheet(`<div class="row" style="gap:14px;align-items:flex-start">${av(it,'lg')}<div class="mid" style="flex:1"><h2 style="font-size:24px">${esc(it.n)}</h2><div class="sm mute">${esc(it.en||'')}</div>
  <div class="row" style="gap:6px;margin-top:6px"><span class="realm r-${base(it.r)}">${esc(it.r)}</span>${it.ra?`<span class="tag">${esc(it.ra)}</span>`:''}${it.t?`<span class="tag">${esc(it.t)}</span>`:''}${it.std?'<span class="tag g">常駐池有</span>':'<span class="tag">限定</span>'}</div></div></div>
  <div class="hr"></div>
- <div class="grid2"><label class="f"><span>目前持有</span><div class="step"><button data-a="inc" data-f="o" data-d="-1">−</button><input type="number" inputmode="numeric" data-f="it.o" value="${s.o}"><button data-a="inc" data-f="o" data-d="1">＋</button></div></label>
- <label class="f"><span>希望持有</span><div class="step"><button data-a="inc" data-f="w" data-d="-1">−</button><input type="number" inputmode="numeric" data-f="it.w" value="${s.w}"><button data-a="inc" data-f="w" data-d="1">＋</button></div></label></div>
- <div class="row" style="justify-content:space-between;margin-bottom:10px"><span>離目標還差</span><b class="big ${g?'gold':'teal'}">${g?g+' 隻':(s.w?'已達成':'—')}</b></div>
+ ${(()=>{const kd=it.kind,cm=cmOf(kd),u=UNIT[kd],lu=kd==='w'?'啟數':'疊數';
+ const fld=(f,lab)=>{const v=s[f];return `<label class="f"><span>${lab}</span>${cm==='n'?`<div class="step"><button data-a="inc" data-f="${f}" data-d="-1">−</button><input type="number" inputmode="numeric" data-f="it.${f}" value="${v}"><button data-a="inc" data-f="${f}" data-d="1">＋</button></div><span class="sm gold" style="display:block;margin-top:4px">＝ ${lvTxt(v,kd)}</span>`:`<select data-f="it.${f}">${Array.from({length:Math.max(17,v+1)},(_,n)=>`<option value="${n}" ${n===v?'selected':''}>${lvTxt(n,kd)}</option>`).join('')}</select><span class="sm gold" style="display:block;margin-top:4px">＝ ${v} ${u}</span>`}</label>`};
+ return `<div class="seg" style="margin-bottom:8px"><button class="${cm==='n'?'on':''}" data-a="cm" data-k="${kd}" data-v="n">用${u}數輸入</button><button class="${cm==='l'?'on':''}" data-a="cm" data-k="${kd}" data-v="l">用${lu}輸入</button></div>
+ <div class="grid2">${fld('o','目前持有')}${fld('w','希望持有')}</div>
+ <div class="row" style="justify-content:space-between;margin-bottom:10px"><span>離目標還差</span><b class="big ${g?'gold':'teal'}">${g?g+' '+u:(s.w?'已達成':'—')}</b></div>`})()}
  <label class="f"><span>想抽程度</span><div class="seg">${[0,1,2,3].map(n=>`<button class="${s.pr===n?'on':''}" data-a="pr" data-v="${n}">${n?'★'.repeat(n):'不排'}</button>`).join('')}</div></label>
  <label class="f"><span>預計在哪個池抽</span><select data-f="it.pool">${pools.map(p=>`<option value="${p.id}" ${p.id===pid?'selected':''}>${p.name}</option>`).join('')}</select></label>
  ${pid==='stc'?'<p class="sm mute" style="margin:-4px 0 10px">常駐角色池是大混抽，無法指定角色，下面的數字是「出這麼多隻任意 SSR」的抽數。</p>':''}
@@ -413,17 +423,20 @@ function tagOf(h){if(h.isUp===null)return '';if(h.forced)return '<span class="ta
 /* ---------- 紀錄 ---------- */
 V.records=()=>{
  const t=S.ui.rt||'sess';
- const tabs=`<div class="seg" style="margin-bottom:14px">${[['sess','抽卡場次'],['ssr','SSR 明細'],['ban','卡池收穫']].map(([v,l])=>`<button class="${t===v?'on':''}" data-a="rt" data-v="${v}">${l}</button>`).join('')}</div>`;
+ const tabs0=`<div class="seg" style="margin-bottom:14px">${[['sess','抽卡場次'],['ssr','SSR 明細'],['ban','卡池收穫']].map(([v,l])=>`<button class="${t===v?'on':''}" data-a="rt" data-v="${v}">${l}</button>`).join('')}</div>`;
  const pn=id=>POOLS.find(p=>p.id===id)?.name||'';
- if(t==='sess'){const a=[...S.sessions].sort((x,y)=>x.date<y.date?1:x.date>y.date?-1:y.at-x.at);
+ const used=POOLS.filter(p=>S.sessions.some(s=>s.pool===p.id)),rp=S.ui.rp&&(S.ui.rp==='all'||used.some(p=>p.id===S.ui.rp))?S.ui.rp:(used[0]?.id||'all');
+ const inP=id=>rp==='all'||id===rp;
+ const tabs=tabs0+(used.length?`<div class="seg" style="margin:-6px 0 14px">${used.map(p=>`<button class="${rp===p.id?'on':''}" data-a="rp" data-v="${p.id}">${p.short}</button>`).join('')}<button class="${rp==='all'?'on':''}" data-a="rp" data-v="all">全部</button></div>`:'');
+ if(t==='sess'){const a=[...S.sessions].filter(s=>inP(s.pool)).sort((x,y)=>x.date<y.date?1:x.date>y.date?-1:y.at-x.at);
   return tabs+`<section class="pn"><h2>抽卡場次<small>${a.length} 筆</small></h2><p class="sm mute" style="margin:-4px 0 4px">抽到中UP就換一行；紅框是歪，金框是中UP。</p>${a.length?a.map(s=>`<div class="lst" style="display:block"><div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><div class="mid"><b>${s.date}</b>　${pn(s.pool)}<div class="sm mute">${s.banner?esc(s.banner)+'・':''}道具 ${fmt(s.tk)}・鑽石 ${fmt(s.dia)}</div></div>
   <div class="rt" style="flex:none"><b>${s.n}</b> 抽<div class="row" style="gap:6px;margin-top:6px;justify-content:flex-end;flex-wrap:nowrap"><button class="btn sm" data-a="editSess" data-v="${s.id}">編輯</button><button class="btn danger sm" data-a="delSess" data-v="${s.id}">刪除</button></div></div></div>
   ${seqH(C.bySess[s.id]||[])}${sumH(C.bySess[s.id]||[])}</div>`).join(''):'<div class="empty">還沒有紀錄，到「登記」頁新增第一筆</div>'}</section>`}
- if(t==='ssr'){const a=[...C.ssr].sort((x,y)=>x.s.date<y.s.date?1:x.s.date>y.s.date?-1:y.abs-x.abs);
+ if(t==='ssr'){const a=[...C.ssr].filter(h=>inP(h.pool)).sort((x,y)=>x.s.date<y.s.date?1:x.s.date>y.s.date?-1:y.abs-x.abs);
   return tabs+`<section class="pn"><h2>SSR 明細<small>${a.length} 隻</small></h2>${a.length?a.map(h=>{const it=MAP[h.x.item];return `<div class="lst">${av(it,'xs')}<div class="mid"><b>${esc(nameOf(h.x))}</b> ${tagOf(h)}<div class="sm mute">${h.s.date}・${pn(h.pool)}・本池第 ${h.abs} 抽${h.bad?' <span class="red">⚠ 請檢查</span>':''}</div></div>
   <div class="rt"><b>${h.spent}</b> 抽<div class="sm mute">${h.isUp?'到中UP '+h.spentUp+' 抽':h.isUp===false?'含歪':'　'}</div></div></div>`}).join(''):'<div class="empty">還沒有 SSR 紀錄</div>'}</section>`}
  // 卡池收穫
- const g={};for(const s of S.sessions){const k=(s.banner||'（未命名）'+pn(s.pool))+'|'+s.pool;const o=g[k]=g[k]||{name:s.banner||'未命名卡池',pool:pn(s.pool),n:0,dia:0,tk:0,from:s.date,to:s.date,got:[]};o.n+=s.n;o.dia+=num(s.dia);o.tk+=num(s.tk);if(s.date<o.from)o.from=s.date;if(s.date>o.to)o.to=s.date;for(const h of C.bySess[s.id]||[])o.got.push(h)}
+ const g={};for(const s of S.sessions){if(!inP(s.pool))continue;const k=(s.banner||'（未命名）'+pn(s.pool))+'|'+s.pool;const o=g[k]=g[k]||{name:s.banner||'未命名卡池',pool:pn(s.pool),n:0,dia:0,tk:0,from:s.date,to:s.date,got:[]};o.n+=s.n;o.dia+=num(s.dia);o.tk+=num(s.tk);if(s.date<o.from)o.from=s.date;if(s.date>o.to)o.to=s.date;for(const h of C.bySess[s.id]||[])o.got.push(h)}
  const auto=Object.values(g).sort((a,b)=>a.to<b.to?1:-1);
  const sp=[...S.special].sort((a,b)=>(a.date||'')<(b.date||'')?1:-1);
  return tabs+`<section class="pn"><h2>記錄特殊卡池<small>不計算保底</small></h2>
@@ -443,6 +456,7 @@ V.settings=()=>{
  <div class="grid3"><label class="f"><span>SSR 機率 %</span><input type="number" step="0.01" data-f="set.rate" value="${s.rate}"></label><label class="f"><span>小保底抽數</span><input type="number" data-f="set.hard" value="${s.hard}"></label><label class="f"><span>每抽幾鑽</span><input type="number" data-f="set.cost" value="${s.cost}"></label></div>
  <div class="grid2"><label class="f"><span>角色池中UP機率 %</span><input type="number" step="0.01" data-f="set.char.w" value="${s.char.w}"></label><label class="f"><span>角色池歪幾次後必中</span><input type="number" data-f="set.char.g" value="${s.char.g}"></label>
  <label class="f"><span>命輪池中UP機率 %</span><input type="number" step="0.01" data-f="set.wheel.w" value="${s.wheel.w}"></label><label class="f"><span>命輪池歪幾次後必中</span><input type="number" data-f="set.wheel.g" value="${s.wheel.g}"></label></div>
+ <div class="grid2"><label class="f"><span>混池中UP機率 %</span><input type="number" step="0.01" data-f="set.mix.w" value="${s.mix.w}"></label><label class="f"><span>混池歪幾次後必中</span><input type="number" data-f="set.mix.g" value="${s.mix.g}"></label></div>
  <label class="f"><span>備用活動池 2 使用的規則</span><div class="seg"><button class="${s.bk==='char'?'on':''}" data-a="bk" data-v="char">角色池規則</button><button class="${s.bk==='wheel'?'on':''}" data-a="bk" data-v="wheel">命輪池規則</button></div></label>
  <p class="sm mute" style="margin:0">目前：平均每 ${fmt(E1(),1)} 抽出一隻 SSR，活動角色平均 ${fmt(ES(0,rule('evc'))*E1(),1)} 抽、活動命輪平均 ${fmt(ES(0,rule('evw'))*E1(),1)} 抽中一隻UP。</p></section>
  <section class="pn"><h2>開始記錄前的進度<small>只需設定一次</small></h2><p class="sm mute" style="margin:0 0 10px">開始用這個工具時，各池已經墊了幾抽、歪了幾次。</p>
@@ -465,11 +479,88 @@ V.settings=()=>{
  <p class="sm mute" style="text-align:center">喚醒體與命輪資料、圖片整理自 <a class="gold" href="https://morimens.huijiwiki.com/" target="_blank" rel="noopener">忘卻前夜中文維基（灰機wiki）</a>，CC BY-NC-SA 4.0</p>`;
 };
 
+/* ---------- 商店 ---------- */
+const SHOP_T={"curs":[{"id":"c0","n":"薔薇金券","s":"金券"},{"id":"c1","n":"根源沉澱","s":"沉澱"},{"id":"c2","n":"調查徽章","s":"調查"},{"id":"c3","n":"黑色貢物","s":"無光"},{"id":"c4","n":"融蝕之珠","s":"融珠"}],"items":[{"id":"c0x00","n":"賢者之石","cur":"c0","price":2500000,"lim":3,"per":"m","cap":0,"b":3,"own":0,"img":"000.webp"},{"id":"c0x01","n":"同心之證","cur":"c0","price":5000000,"lim":1,"per":"m","cap":0,"b":1,"own":0,"img":"001.webp"},{"id":"c0x02","n":"幸運糖果","cur":"c0","price":250000,"lim":3,"per":"m","cap":0,"b":0,"own":0,"img":"002.webp"},{"id":"c0x03","n":"蠟像泥坯","cur":"c0","price":250000,"lim":3,"per":"m","cap":0,"b":0,"own":0,"img":"003.webp"},{"id":"c0x04","n":"漆黑鎖扣","cur":"c0","price":250000,"lim":3,"per":"m","cap":0,"b":0,"own":0,"img":"004.webp"},{"id":"c0x05","n":"維度凝晶","cur":"c0","price":250000,"lim":3,"per":"m","cap":0,"b":0,"own":0,"img":"005.webp"},{"id":"c0x06","n":"虔誠聖心","cur":"c0","price":250000,"lim":3,"per":"m","cap":0,"b":0,"own":0,"img":"006.webp"},{"id":"c0x07","n":"聖胎冠冕","cur":"c0","price":250000,"lim":3,"per":"m","cap":0,"b":0,"own":0,"img":"007.webp"},{"id":"c0x08","n":"母樹遺骸","cur":"c0","price":250000,"lim":3,"per":"m","cap":0,"b":0,"own":0,"img":"008.webp"},{"id":"c0x09","n":"夢魘捕手","cur":"c0","price":250000,"lim":3,"per":"m","cap":0,"b":0,"own":0,"img":"009.webp"},{"id":"c0x10","n":"淬製心靈","cur":"c0","price":4500,"lim":100,"per":"w","cap":0,"b":100,"own":0,"img":"010.webp"},{"id":"c0x11","n":"純白秘篇","cur":"c0","price":4500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"011.webp"},{"id":"c0x12","n":"意識副本","cur":"c0","price":4500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"012.webp"},{"id":"c0x13","n":"靈知範本","cur":"c0","price":4500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"013.webp"},{"id":"c0x14","n":"混沌結晶","cur":"c0","price":4500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"014.webp"},{"id":"c0x15","n":"尤因他百合","cur":"c0","price":4500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"015.webp"},{"id":"c0x16","n":"芽孢聚合物","cur":"c0","price":4500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"016.webp"},{"id":"c0x17","n":"尤卡坦之星","cur":"c0","price":4500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"017.webp"},{"id":"c0x18","n":"靈知製劑Ⅲ","cur":"c0","price":5000,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"018.webp"},{"id":"c0x19","n":"純白文書","cur":"c0","price":1500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"019.webp"},{"id":"c0x20","n":"淬製理智","cur":"c0","price":1500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"020.webp"},{"id":"c0x21","n":"情感副本","cur":"c0","price":1500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"021.webp"},{"id":"c0x22","n":"精神範本","cur":"c0","price":1500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"022.webp"},{"id":"c0x23","n":"閃耀晶蝶","cur":"c0","price":1500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"023.webp"},{"id":"c0x24","n":"高莖海百合","cur":"c0","price":1500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"024.webp"},{"id":"c0x25","n":"原生蟲蛹","cur":"c0","price":1500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"025.webp"},{"id":"c0x26","n":"隕星碎塊","cur":"c0","price":1500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"026.webp"},{"id":"c0x27","n":"靈知製劑Ⅱ","cur":"c0","price":1000,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"027.webp"},{"id":"c0x28","n":"純白殘片","cur":"c0","price":500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"028.webp"},{"id":"c0x29","n":"淬製本能","cur":"c0","price":500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"029.webp"},{"id":"c0x30","n":"記憶副本","cur":"c0","price":500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"030.webp"},{"id":"c0x31","n":"認知範本","cur":"c0","price":500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"031.webp"},{"id":"c0x32","n":"失色晶蝶","cur":"c0","price":500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"032.webp"},{"id":"c0x33","n":"低莖海百合","cur":"c0","price":500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"033.webp"},{"id":"c0x34","n":"風乾蟲蛹","cur":"c0","price":500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"034.webp"},{"id":"c0x35","n":"殘破礦晶","cur":"c0","price":500,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"035.webp"},{"id":"c0x36","n":"靈知製劑Ⅰ","cur":"c0","price":250,"lim":100,"per":"w","cap":0,"b":0,"own":0,"img":"036.webp"},{"id":"c0x37","n":"荒原狼","cur":"c0","price":10000,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"037.webp"},{"id":"c0x38","n":"有機形態","cur":"c0","price":10000,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"038.webp"},{"id":"c1x00","n":"精粹靈核碎片","cur":"c1","price":500,"lim":10,"per":"m","cap":0,"b":0,"own":0,"img":"039.webp"},{"id":"c1x01","n":"靈核碎片","cur":"c1","price":100,"lim":10,"per":"m","cap":0,"b":0,"own":0,"img":"040.webp"},{"id":"c1x02","n":"特批藥劑","cur":"c1","price":20,"lim":5,"per":"m","cap":0,"b":0,"own":0,"img":"041.webp"},{"id":"c1x03","n":"猩紅之擁","cur":"c1","price":5,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"042.webp"},{"id":"c1x04","n":"二律背反","cur":"c1","price":5,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"043.webp"},{"id":"c1x05","n":"製造月亮","cur":"c1","price":5,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"044.webp"},{"id":"c1x06","n":"調查徽章×100","cur":"c1","price":15,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"045.webp"},{"id":"c1x07","n":"黑色貢物×100","cur":"c1","price":15,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"046.webp"},{"id":"c1x08","n":"融蝕之珠×100","cur":"c1","price":15,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"047.webp"},{"id":"c1x09","n":"薔薇金券×10000","cur":"c1","price":3,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"048.webp"},{"id":"c1x10","n":"隕日","cur":"c1","price":400,"lim":3,"per":"m","cap":16,"b":0,"own":0,"img":"049.webp","note":"擁有隕日後才能換"},{"id":"c1x11","n":"靈魂誕生","cur":"c1","price":400,"lim":3,"per":"m","cap":16,"b":0,"own":0,"img":"050.webp","note":"擁有靈魂誕生後才能換"},{"id":"c1x12","n":"無垢之芯","cur":"c1","price":30,"lim":5,"per":"m","cap":0,"b":5,"own":0,"img":"051.webp","note":"原價 50"},{"id":"c1x13","n":"流明之芯","cur":"c1","price":30,"lim":5,"per":"m","cap":0,"b":5,"own":0,"img":"052.webp","note":"原價 50"},{"id":"c1x14","n":"賢石碎屑","cur":"c1","price":2,"lim":120,"per":"m","cap":0,"b":120,"own":0,"img":"053.webp"},{"id":"c1x15","n":"追念羽筆","cur":"c1","price":8,"lim":100,"per":"m","cap":0,"b":100,"own":0,"img":"054.webp"},{"id":"c1x16","n":"擬態凝晶","cur":"c1","price":1,"lim":300,"per":"m","cap":0,"b":300,"own":0,"img":"055.webp"},{"id":"c1x17","n":"原型視界","cur":"c1","price":500,"lim":1,"per":"m","cap":0,"b":1,"own":0,"img":"056.webp","note":"限購數量待確認"},{"id":"c1x18","n":"循環母版","cur":"c1","price":500,"lim":1,"per":"m","cap":0,"b":1,"own":0,"img":"057.webp","note":"限購數量待確認"},{"id":"c1x19","n":"純銀的初心","cur":"c1","price":400,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"058.webp"},{"id":"c1x20","n":"重生於湮土","cur":"c1","price":400,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"059.webp"},{"id":"c1x21","n":"你我終將重逢","cur":"c1","price":400,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"060.webp"},{"id":"c1x22","n":"阿庫特之春","cur":"c1","price":400,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"061.webp"},{"id":"c1x23","n":"不平等交換","cur":"c1","price":1000,"lim":1,"per":"p","cap":0,"b":1,"own":0,"img":"062.webp"},{"id":"c1x24","n":"極夜與破曉","cur":"c1","price":400,"lim":3,"per":"m","cap":16,"b":0,"own":16,"img":"063.webp"},{"id":"c1x25","n":"致群星","cur":"c1","price":400,"lim":3,"per":"m","cap":16,"b":0,"own":16,"img":"064.webp"},{"id":"c2x00","n":"賢石碎屑","cur":"c2","price":40,"lim":120,"per":"m","cap":0,"b":0,"own":0,"img":"065.webp"},{"id":"c2x01","n":"靈核碎片","cur":"c2","price":1000,"lim":10,"per":"m","cap":0,"b":0,"own":0,"img":"066.webp"},{"id":"c2x02","n":"同心之證","cur":"c2","price":25000,"lim":1,"per":"m","cap":0,"b":0,"own":0,"img":"067.webp"},{"id":"c2x03","n":"猩紅之悸","cur":"c2","price":100,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"068.webp"},{"id":"c2x04","n":"入藥之夢","cur":"c2","price":100,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"069.webp"},{"id":"c2x05","n":"光合祭禮","cur":"c2","price":100,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"070.webp"},{"id":"c2x06","n":"少女之蛹","cur":"c2","price":100,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"071.webp"},{"id":"c2x07","n":"甜蜜蛞蝓","cur":"c2","price":100,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"072.webp"},{"id":"c2x08","n":"薔薇金券×100","cur":"c2","price":1,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"073.webp"},{"id":"c2x09","n":"無垢之芯","cur":"c2","price":600,"lim":5,"per":"p","cap":0,"b":5,"own":0,"img":"074.webp"},{"id":"c2x10","n":"流明之芯","cur":"c2","price":600,"lim":5,"per":"p","cap":0,"b":5,"own":0,"img":"075.webp"},{"id":"c2x11","n":"追念羽筆","cur":"c2","price":160,"lim":100,"per":"m","cap":0,"b":100,"own":0,"img":"076.webp"},{"id":"c2x12","n":"擬態凝晶","cur":"c2","price":20,"lim":300,"per":"m","cap":0,"b":300,"own":0,"img":"077.webp"},{"id":"c2x13","n":"殘片·蘿坦","cur":"c2","price":2500,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"078.webp"},{"id":"c2x14","n":"殘片·朵爾","cur":"c2","price":2500,"lim":3,"per":"m","cap":16,"b":0,"own":16,"img":"079.webp"},{"id":"c2x15","n":"殘片·奧吉爾","cur":"c2","price":2500,"lim":3,"per":"m","cap":16,"b":0,"own":16,"img":"080.webp"},{"id":"c3x00","n":"賢石碎屑","cur":"c3","price":40,"lim":120,"per":"m","cap":0,"b":0,"own":0,"img":"081.webp"},{"id":"c3x01","n":"追念羽筆","cur":"c3","price":160,"lim":100,"per":"m","cap":0,"b":0,"own":0,"img":"082.webp"},{"id":"c3x02","n":"靈核碎片","cur":"c3","price":1000,"lim":10,"per":"m","cap":0,"b":0,"own":0,"img":"083.webp"},{"id":"c3x03","n":"同心之證","cur":"c3","price":25000,"lim":1,"per":"m","cap":0,"b":0,"own":0,"img":"084.webp"},{"id":"c3x04","n":"擬態凝晶","cur":"c3","price":20,"lim":300,"per":"m","cap":0,"b":0,"own":0,"img":"085.webp"},{"id":"c3x05","n":"青石王座","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":0,"own":0,"img":"086.webp"},{"id":"c3x06","n":"魔女寬簷帽","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":0,"own":0,"img":"087.webp"},{"id":"c3x07","n":"百萬蒙寵之眼","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":0,"own":0,"img":"088.webp"},{"id":"c3x08","n":"鏡中人","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":0,"own":0,"img":"089.webp"},{"id":"c3x09","n":"命運輪盤賭","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":0,"own":0,"img":"090.webp"},{"id":"c3x10","n":"遠方的歡宴","cur":"c3","price":100,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"091.webp"},{"id":"c3x11","n":"36室之環","cur":"c3","price":100,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"092.webp"},{"id":"c3x12","n":"厄運再現","cur":"c3","price":100,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"093.webp"},{"id":"c3x13","n":"薔薇金券×100","cur":"c3","price":1,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"094.webp"},{"id":"c3x14","n":"無垢之芯","cur":"c3","price":600,"lim":5,"per":"p","cap":0,"b":5,"own":0,"img":"095.webp"},{"id":"c3x15","n":"流明之芯","cur":"c3","price":600,"lim":5,"per":"p","cap":0,"b":5,"own":0,"img":"096.webp"},{"id":"c3x16","n":"溯洄時計","cur":"c3","price":5000,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"097.webp"},{"id":"c3x17","n":"騎士之心","cur":"c3","price":5000,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"098.webp"},{"id":"c3x18","n":"超越死亡","cur":"c3","price":5000,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"099.webp"},{"id":"c3x19","n":"星天之獸","cur":"c3","price":5000,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"100.webp"},{"id":"c3x20","n":"冰川下的沉眠","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"101.webp"},{"id":"c3x21","n":"銀鱈魚的決心","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"102.webp"},{"id":"c3x22","n":"灼熱的吻別","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"103.webp"},{"id":"c3x23","n":"深海的呼喚","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"104.webp"},{"id":"c3x24","n":"真理之門","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"105.webp"},{"id":"c3x25","n":"牧羊人的手杖","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"106.webp"},{"id":"c3x26","n":"催眠靈擺","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"107.webp"},{"id":"c3x27","n":"海上領航者","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"108.webp"},{"id":"c3x28","n":"珍饈","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"109.webp"},{"id":"c3x29","n":"聖子尊容","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"110.webp"},{"id":"c3x30","n":"35mm的魔法","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":0,"own":16,"img":"111.webp"},{"id":"c3x31","n":"伊薩拉烏的目光","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":0,"own":16,"img":"112.webp"},{"id":"c3x32","n":"往昔的花與詩","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":0,"own":16,"img":"113.webp"},{"id":"c3x33","n":"永不停歇的演奏","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":0,"own":16,"img":"114.webp"},{"id":"c3x34","n":"待到雪山消融","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":0,"own":16,"img":"115.webp"},{"id":"c3x35","n":"孤羽","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":0,"own":16,"img":"116.webp"},{"id":"c3x36","n":"迫近的太陽","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":0,"own":16,"img":"117.webp"},{"id":"c3x37","n":"渴求的畫筆","cur":"c3","price":1000,"lim":3,"per":"m","cap":16,"b":0,"own":16,"img":"118.webp"},{"id":"c4x00","n":"賢石碎屑","cur":"c4","price":40,"lim":120,"per":"m","cap":0,"b":0,"own":0,"img":"119.webp"},{"id":"c4x01","n":"追念羽筆","cur":"c4","price":160,"lim":100,"per":"m","cap":0,"b":0,"own":0,"img":"120.webp"},{"id":"c4x02","n":"靈核碎片","cur":"c4","price":1000,"lim":10,"per":"m","cap":0,"b":0,"own":0,"img":"121.webp"},{"id":"c4x03","n":"同心之證","cur":"c4","price":25000,"lim":1,"per":"m","cap":0,"b":0,"own":0,"img":"122.webp"},{"id":"c4x04","n":"擬態凝晶","cur":"c4","price":20,"lim":300,"per":"m","cap":0,"b":0,"own":0,"img":"123.webp"},{"id":"c4x05","n":"殘片·艾繼絲","cur":"c4","price":8000,"lim":3,"per":"m","cap":16,"b":2,"own":0,"img":"124.webp"},{"id":"c4x06","n":"殘片·艾瑞卡","cur":"c4","price":8000,"lim":3,"per":"m","cap":16,"b":0,"own":0,"img":"125.webp"},{"id":"c4x07","n":"冬夜追憶","cur":"c4","price":5000,"lim":3,"per":"m","cap":16,"b":0,"own":0,"img":"126.webp"},{"id":"c4x08","n":"海之夢","cur":"c4","price":5000,"lim":3,"per":"m","cap":16,"b":0,"own":0,"img":"127.webp"},{"id":"c4x09","n":"核心熔解","cur":"c4","price":5000,"lim":3,"per":"m","cap":16,"b":0,"own":0,"img":"128.webp"},{"id":"c4x10","n":"星辰正位之刻","cur":"c4","price":50000,"lim":1,"per":"p","cap":0,"b":0,"own":0,"img":"129.webp","note":"頭像"},{"id":"c4x11","n":"暗潮蟲鳴","cur":"c4","price":50000,"lim":1,"per":"p","cap":0,"b":0,"own":0,"img":"130.webp","note":"頭像"},{"id":"c4x12","n":"永夜的饑餓凝視","cur":"c4","price":50000,"lim":1,"per":"p","cap":0,"b":0,"own":0,"img":"131.webp","note":"頭像"},{"id":"c4x13","n":"深海的哀歌","cur":"c4","price":50000,"lim":1,"per":"p","cap":0,"b":0,"own":0,"img":"132.webp","note":"頭像"},{"id":"c4x14","n":"詛咒兔","cur":"c4","price":100,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"133.webp"},{"id":"c4x15","n":"再衍化","cur":"c4","price":100,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"134.webp"},{"id":"c4x16","n":"活體意志","cur":"c4","price":100,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"135.webp"},{"id":"c4x17","n":"薔薇金券×100","cur":"c4","price":1,"lim":0,"per":"n","cap":0,"b":0,"own":0,"img":"136.webp"},{"id":"c4x18","n":"無垢之芯","cur":"c4","price":600,"lim":5,"per":"p","cap":0,"b":5,"own":0,"img":"137.webp"},{"id":"c4x19","n":"流明之芯","cur":"c4","price":600,"lim":5,"per":"p","cap":0,"b":5,"own":0,"img":"138.webp"},{"id":"c4x20","n":"殘片·奧瑞塔","cur":"c4","price":8000,"lim":3,"per":"m","cap":16,"b":3,"own":0,"img":"139.webp"},{"id":"c4x21","n":"群星餘夢","cur":"c4","price":100,"lim":1,"per":"m","cap":0,"b":1,"own":0,"img":"140.webp","note":"每月限購數量待確認"},{"id":"c4x22","n":"碎裂餘夢","cur":"c4","price":20,"lim":1,"per":"m","cap":0,"b":1,"own":0,"img":"141.webp","note":"每月限購數量待確認"}]};
+const SHOP_V=3;
+const PER={m:'每月',w:'每週',p:'永久',n:'不限購'},CAT={must:'每期必換',slow:'慢慢換',ref:'參考'};
+function defShop(){return{v:SHOP_V,curs:SHOP_T.curs.map(c=>({...c,bal:0,inc:0})),items:SHOP_T.items.map(x=>({note:'',...x,cat:'ref',goal:0})),N:3,pk:{},ded:true,fc:'c0',ord:false}}
+function shopInit(){const old=S.shop;if(old&&old.v===SHOP_V)return;if(old&&old.v===2){old.items=old.items.filter(i=>i.id!=='c4x16'&&i.id!=='c4x17');for(const t of SHOP_T.items)if(!old.items.some(i=>i.id===t.id))old.items.push({note:'',...t,cat:'ref',goal:0});old.v=SHOP_V;save();return}S.shop=defShop();if(old&&old.curs)for(const c of S.shop.curs){const o=old.curs.find(x=>x.id===c.id);if(o){c.bal=num(o.bal);c.inc=num(o.inc)}}save()}
+/* 換日 09:00（UTC+8）：週限購每週一 09:00、月限購每月 1 日 09:00 歸零 */
+function periodKeys(){const d=new Date(Date.now()+8*36e5-9*36e5);const w=new Date(d.getTime()-((d.getUTCDay()+6)%7)*864e5);return{m:d.getUTCFullYear()+'-'+(d.getUTCMonth()+1),w:w.getUTCFullYear()+'-'+(w.getUTCMonth()+1)+'-'+w.getUTCDate()}}
+function shopReset(){const sh=S.shop,k=periodKeys();let ch=false;for(const p of['m','w'])if(sh.pk[p]!==k[p]){if(sh.pk[p]!==undefined)for(const it of sh.items)if(it.per===p)it.b=0;sh.pk[p]=k[p];ch=true}if(ch)save()}
+const capLeft=it=>it.cap?Math.max(0,it.cap-num(it.own)):Infinity;
+const limited=it=>it.lim>0&&it.per!=='n';
+const rem=it=>Math.min(limited(it)?Math.max(0,it.lim-it.b):Infinity,capLeft(it));
+const perMonth=it=>!limited(it)||it.per==='p'||!capLeft(it)?0:it.per==='m'?it.lim:it.lim*52/12;
+const limTxt=it=>(limited(it)?`${PER[it.per]}限 ${it.lim}`:'不限購')+(it.cap?`・最多擁有 ${it.cap}`:'');
+const curOf=id=>S.shop.curs.find(c=>c.id===id)||{n:'?',s:'?'};
+const shopImg=it=>it.img?`<img class="sim" src="img/shop/${it.img}" alt="" loading="lazy">`:`<span class="sim"></span>`;
+function shopStat(it){if(it.cap&&!capLeft(it))return['已滿','g'];if(limited(it)&&it.b>=it.lim)return[it.per==='p'?'已換完':'本期已換完','g'];return null}
+function shopCalc(){
+ const sh=S.shop,N=Math.max(1,Math.round(num(sh.N,3))),out={};
+ for(const c of sh.curs){
+  const mine=sh.items.filter(i=>i.cur===c.id);
+  const must=mine.filter(i=>i.cat==='must'&&limited(i));
+  const left=must.reduce((a,i)=>a+rem(i)*i.price,0);
+  const mPer=must.reduce((a,i)=>a+perMonth(i)*i.price,0);
+  const need=left+mPer*(N-1),bal=num(c.bal),inc=num(c.inc),avail=bal+inc*(N-1);
+  let free=bal-left;const sur=inc-mPer;let cum=0;
+  const slow=mine.filter(i=>i.cat==='slow'&&i.goal>i.own).map(i=>{const want=Math.min(i.goal,i.cap||Infinity)-i.own;cum+=want*i.price;const gap=cum-free;
+   let eta=gap<=0?0:sur>0?Math.ceil(gap/sur):null;const lm=limited(i)&&i.per!=='p'?Math.ceil(want/(i.per==='w'?i.lim*52/12:i.lim))-1:0;if(eta!=null&&lm>eta)eta=lm;if(i.per==='p'&&want>rem(i))eta=null;return{i,cost:want*i.price,eta}});
+  out[c.id]={c,left,mPer,need,bal,inc,avail,sur,slow,mustItems:must,N};
+ }
+ return out;
+}
+V.shop=()=>{
+ const sh=S.shop,R=shopCalc(),N=Math.max(1,Math.round(num(sh.N,3)));
+ const plan=`<section class="pn"><h2>預留試算</h2>
+ <div class="row" style="margin-bottom:10px"><span>預留</span><div class="step" style="width:150px"><button data-a="shN" data-d="-1">−</button><input type="number" inputmode="numeric" data-f="shop.N" value="${N}"><button data-a="shN" data-d="1">＋</button></div><span>個月（含本月）</span></div>
+ ${sh.curs.map(c=>{const r=R[c.id],okB=r.bal>=r.need,okA=r.avail>=r.need;return `<div class="stat" style="padding:12px;margin-bottom:10px">
+  <b style="font-size:18px;color:var(--gold)">${esc(c.n)}</b> <span class="sm mute">${esc(c.s)}兌換</span>
+  <div class="grid2" style="margin:8px 0"><label><span class="sm mute">目前餘額</span><input type="number" inputmode="numeric" data-f="sc.${c.id}.bal" value="${num(c.bal)}"></label><label><span class="sm mute">每月大約收入</span><input type="number" inputmode="numeric" data-f="sc.${c.id}.inc" value="${num(c.inc)}"></label></div>
+  ${r.mPer||r.left?`<div class="mb" style="grid-template-columns:minmax(0,1fr) auto"><span>本期必換還要</span><b>${fmt(r.left)}</b></div><div class="mb" style="grid-template-columns:minmax(0,1fr) auto"><span>之後每月必換</span><b>${fmt(Math.round(r.mPer))}</b></div>
+  <div class="mb" style="grid-template-columns:minmax(0,1fr) auto"><span>預留 ${N} 個月需要</span><b class="gold">${fmt(Math.round(r.need))}</b></div>
+  <p class="sm ${okB?'teal':'red'}" style="margin:6px 0 0">只靠目前餘額：${okB?'夠，還多 '+fmt(Math.round(r.bal-r.need)):'還差 '+fmt(Math.round(r.need-r.bal))}</p>
+  <p class="sm ${okA?'teal':'red'}" style="margin:2px 0 0">加上之後的收入：${okA?'夠，還多 '+fmt(Math.round(r.avail-r.need)):'還差 '+fmt(Math.round(r.need-r.avail))}</p>`:'<p class="sm mute" style="margin:0">還沒有設定「每期必換」的商品</p>'}
+  ${r.slow.length?`<div class="hr"></div><div class="sm mute" style="margin-bottom:4px">慢慢換（依清單順序）</div>${r.slow.map(s=>`<div class="mb" style="grid-template-columns:minmax(0,1fr) auto"><span>${esc(s.i.n)} ${s.i.own}/${s.i.goal}</span><span class="sm ${s.eta===0?'teal':s.eta==null?'red':'gold'}">${s.eta===0?'現在就能換':s.eta==null?'換不完':'約 '+s.eta+' 個月後'}</span></div>`).join('')}`:''}</div>`}).join('')}</section>`;
+ const todo=sh.items.filter(i=>i.cat==='must'&&limited(i)&&rem(i)>0);
+ const todoH=`<section class="pn"><h2>本期待換<small>每期必換的商品</small></h2>${todo.length?todo.map(i=>`<div class="lst">${shopImg(i)}<div class="mid"><b>${esc(i.n)}</b><div class="sm mute">${esc(curOf(i.cur).s)} ${fmt(i.price)}・${limTxt(i)}・已換 ${i.b}/${i.lim}</div></div>
+ <div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn ghost sm" data-a="buy" data-v="${i.id}" data-d="-1">−</button><button class="btn sm" data-a="buy" data-v="${i.id}" data-d="1">＋</button><button class="btn sm" data-a="buyAll" data-v="${i.id}">換滿</button></div></div>`).join(''):`<div class="empty">${sh.items.some(i=>i.cat==='must')?'本期的必換都換完了':'在下面的商品清單，把要每期換光的商品設成「每期必換」'}</div>`}
+ <label class="row sm" style="min-height:44px"><input type="checkbox" data-f="shop.ded" ${sh.ded?'checked':''} style="width:22px;height:22px;accent-color:var(--gold)"> 按 ＋ 時自動從餘額扣掉</label>
+ <p class="sm mute" style="margin:0">換日時間是早上 9:00。每週限購在週一 9:00、每月限購在每月 1 日 9:00 自動把「已換」歸零，永久限購不會歸零。</p></section>`;
+ const fc=sh.curs.some(c=>c.id===sh.fc)||sh.fc==='all'?sh.fc:'c0';
+ const list=sh.items.filter(i=>fc==='all'||i.cur===fc);
+ const allH=`<section class="pn"><h2>商品清單<small>點商品可以修改</small></h2>
+ <div class="seg" style="margin-bottom:10px">${sh.curs.map(c=>`<button class="${fc===c.id?'on':''}" data-a="shFc" data-v="${c.id}">${esc(c.s)}</button>`).join('')}<button class="${fc==='all'?'on':''}" data-a="shFc" data-v="all">全部</button></div>
+ <div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="sm mute">${fc==='all'?'':esc(curOf(fc).n)+'・'}${list.length} 個商品</span><button class="btn ghost sm" data-a="shOrd">${sh.ord?'完成':'調整順序'}</button></div>
+ ${list.map((i,k)=>{const st=shopStat(i);const body=`${shopImg(i)}<div class="mid"><div class="nm" style="font-size:16px">${esc(i.n)}</div><div class="sm mute">${fc==='all'?esc(curOf(i.cur).s)+' ':''}${fmt(i.price)}・${limTxt(i)}</div>${i.note?`<div class="sm gold">${esc(i.note)}</div>`:''}</div>`;
+  return sh.ord?`<div class="it" style="--rc:var(--c-其他);cursor:default">${body}<div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn ghost sm" data-a="shMv" data-v="${i.id}" data-d="-1" ${k?'':'disabled'}>▲</button><button class="btn ghost sm" data-a="shMv" data-v="${i.id}" data-d="1" ${k<list.length-1?'':'disabled'}>▼</button></div></div>`
+  :`<button class="it" data-a="shEdit" data-v="${i.id}" style="--rc:${i.cat==='must'?'var(--gold)':i.cat==='slow'?'var(--teal)':'var(--c-其他)'}">${body}<div class="rt">${i.cat!=='ref'?`<span class="tag ${i.cat==='must'?'up':'g'}">${CAT[i.cat]}</span>`:''}${st?`<div style="margin-top:4px"><span class="tag ${st[1]}">${st[0]}</span></div>`:limited(i)?`<div style="margin-top:4px">已換 ${i.b}/${i.lim}</div>`:''}${i.cap?`<div>擁有 ${num(i.own)}/${i.cap}</div>`:i.cat==='slow'&&i.goal?`<div>${i.own}/${i.goal}</div>`:''}</div></button>`}).join('')}
+ <button class="btn ghost full" data-a="shAdd">＋ 新增商品</button>
+ <p class="sm mute" style="margin:10px 0 0">品項、價格、限購依 2026-12-24 的遊戲截圖整理，「已換」也照截圖當下的狀態先填好。商店換商品時，可以新增、刪除或用「調整順序」排順序。</p></section>`;
+ return plan+todoH+allH;
+};
+let shopId=null;
+function shopEdit(id){
+ shopId=id;const i=S.shop.items.find(x=>x.id===id);if(!i)return;
+ sheet(`<div class="row" style="gap:12px;margin:6px 0 12px">${shopImg(i)}<h2 style="font-size:22px;margin:0">${esc(i.n)}</h2></div>
+ <label class="f"><span>名稱</span><input type="text" data-f="si.n" value="${esc(i.n)}"></label>
+ <div class="grid2"><label class="f"><span>用哪種道具</span><select data-f="si.cur">${S.shop.curs.map(c=>`<option value="${c.id}" ${c.id===i.cur?'selected':''}>${esc(c.n)}</option>`).join('')}</select></label><label class="f"><span>單價</span><input type="number" inputmode="numeric" data-f="si.price" value="${i.price}"></label></div>
+ <div class="grid2"><label class="f"><span>限購種類</span><select data-f="si.per">${Object.entries(PER).map(([k,v])=>`<option value="${k}" ${i.per===k?'selected':''}>${v}</option>`).join('')}</select></label>${i.per!=='n'?`<label class="f"><span>限購幾個</span><input type="number" inputmode="numeric" data-f="si.lim" value="${i.lim}"></label>`:''}</div>
+ <div class="grid2"><label class="f"><span>最多擁有幾個（0＝沒有上限）</span><input type="number" inputmode="numeric" data-f="si.cap" value="${i.cap||0}"></label>${i.cap||i.cat==='slow'?`<label class="f"><span>目前擁有幾個</span><input type="number" inputmode="numeric" data-f="si.own" value="${num(i.own)}"></label>`:''}</div>
+ ${limited(i)?`<label class="f"><span>${i.per==='p'?'已經換了':i.per==='w'?'這週已換':'這個月已換'}</span><input type="number" inputmode="numeric" data-f="si.b" value="${i.b}"></label>`:''}
+ <label class="f"><span>類型</span><div class="seg">${Object.entries(CAT).map(([k,v])=>`<button class="${i.cat===k?'on':''}" data-a="shCat" data-v="${k}">${v}</button>`).join('')}</div></label>
+ ${i.cat==='slow'?`<label class="f"><span>目標總共擁有幾個</span><input type="number" inputmode="numeric" data-f="si.goal" value="${i.goal}"></label>`:''}
+ <label class="f"><span>備註</span><input type="text" data-f="si.note" value="${esc(i.note||'')}"></label>
+ <p class="sm mute">${i.cat==='must'?'每期必換：每期都會換到限購上限，預留試算會先扣掉這部分。':i.cat==='slow'?'慢慢換：用扣掉必換之後的剩餘道具來換，會估算幾個月後能換到目標數量。':'參考：只列著看，不計算。'}</p>
+ <div class="row" style="margin-top:8px"><button class="btn danger sm" data-a="shDel">刪除這個商品</button></div>`);
+}
+
 /* ---------- 對話框 ---------- */
 function ask(msg,ok,extra=''){sheet(`<h2 style="font-size:20px;margin:6px 0 12px">${msg}</h2>${extra}<div class="grid2" style="margin-top:14px"><button class="btn ghost" data-a="close">取消</button><button class="btn danger" id="askOk">確定</button></div>`);$('#askOk').onclick=()=>{ok();closeSheet()}}
 function picker(i){
- const d=draft(),kind=poolKind(d.pool);let showAll=d.pool!=='stc'&&d.pool!=='stw';
- const draw=q=>{const list=catalog(kind).filter(it=>(showAll||it.std||it.custom)&&(!q||[it.n,it.id,it.en].some(v=>v&&v.toLowerCase().includes(q.toLowerCase()))));
+ const d=draft(),kind=poolKind(d.pool),cat0=kind==='x'?ALL():catalog(kind);let showAll=d.pool!=='stc'&&d.pool!=='stw';
+ const draw=q=>{const list=cat0.filter(it=>(showAll||it.std||it.custom)&&(!q||[it.n,it.id,it.en].some(v=>v&&v.toLowerCase().includes(q.toLowerCase()))));
   $('#pk').innerHTML=list.map(it=>`<button data-a="pk" data-k="${esc(it.key)}">${av(it)}<span>${esc(it.n)}</span></button>`).join('')||'<div class="empty">找不到</div>'};
  sheet(`<h2 style="font-size:20px;margin:6px 0 10px">抽到誰？</h2><input type="text" id="pkq" placeholder="搜尋名稱">
  ${d.pool==='stc'||d.pool==='stw'?'<label class="row sm" style="min-height:44px"><input type="checkbox" id="pkall" style="width:22px;height:22px;accent-color:var(--gold)"> 也顯示限定的</label>':''}
@@ -509,6 +600,17 @@ document.addEventListener('click',e=>{
   case 'editSess':{const s=S.sessions.find(x=>x.id===+b.dataset.v);if(!s)break;S.draft={editId:s.id,pool:s.pool,banner:s.banner||'',date:s.date,n:s.n,tk:num(s.tk),dia:num(s.dia),ded:!!s.ded,late:num(s.off)>0,endPg:s.endPg||1,endPs:s.endPs||1,cm:s.cm||'n',stPg:s.stPg||1,stPs:s.stPs||1,ssr:s.ssr.map(x=>({...x}))};save();location.hash='#log';break}
   case 'cancelEdit':S.draft=null;re();toast('已取消編輯');break;
   case 'tsv':copyTSV(b.dataset.v);break;
+  case 'go':location.hash=b.dataset.v;break;
+  case 'shN':S.shop.N=Math.max(1,Math.min(24,num(S.shop.N,3)+ +b.dataset.d));re();break;
+  case 'shFc':S.shop.fc=b.dataset.v;re();break;
+  case 'buy':case 'buyAll':{const it=S.shop.items.find(x=>x.id===b.dataset.v);if(!it)break;const n=a==='buyAll'?rem(it):+b.dataset.d>0?Math.min(1,rem(it)):-Math.min(1,it.b);if(!n)break;it.b+=n;it.own=Math.max(0,num(it.own)+n);if(S.shop.ded){const c=curOf(it.cur);c.bal=Math.max(0,num(c.bal)-n*it.price)}re();if(n>0)toast(`已換 ${it.n} ×${n}`);break}
+  case 'cm':S.ui.cm=S.ui.cm||{};S.ui.cm[b.dataset.k]=b.dataset.v;save();detail(openKey);break;
+  case 'shOrd':S.shop.ord=!S.shop.ord;re();break;
+  case 'shMv':{const its=S.shop.items,i=its.findIndex(x=>x.id===b.dataset.v);if(i<0)break;const fc=S.shop.fc,d=+b.dataset.d;let j=i+d;while(j>=0&&j<its.length&&fc!=='all'&&its[j].cur!==fc)j+=d;if(j<0||j>=its.length)break;[its[i],its[j]]=[its[j],its[i]];re();break}
+  case 'shEdit':shopEdit(b.dataset.v);break;
+  case 'shCat':{const it=S.shop.items.find(x=>x.id===shopId);it.cat=b.dataset.v;save();shopEdit(shopId);render();break}
+  case 'shAdd':{const it={id:'u'+Date.now(),n:'新商品',cur:S.shop.fc&&S.shop.fc!=='all'?S.shop.fc:S.shop.curs[0].id,price:0,lim:0,per:'m',cap:0,cat:'ref',goal:0,own:0,b:0,note:'',img:''};S.shop.items.push(it);save();render();shopEdit(it.id);break}
+  case 'shDel':ask('刪除這個商品？',()=>{S.shop.items=S.shop.items.filter(x=>x.id!==shopId);re()});break;
   case 'syUp':SY.url=$('#syUrl').value.trim();SY.key=$('#syKey').value;SY.auto=$('#syAuto').checked;saveSY();toast('上傳中…');syncUp(true);break;
   case 'syDown':SY.url=$('#syUrl').value.trim();SY.key=$('#syKey').value;saveSY();toast('讀取雲端備份中…');syncDown();break;
   case 'fr':S.ui[b.dataset.k].r=b.dataset.v;re();break;
@@ -520,6 +622,7 @@ document.addEventListener('click',e=>{
   case 'avReset':stw(openKey).av='';save();detail(openKey);render0();break;
   case 'delCustom':{const [k,id]=openKey.split('|');ask('刪除這個項目？',()=>{S.custom[k]=S.custom[k].filter(x=>x.id!==id);delete S.items[openKey];re()});break}
   case 'addCustom':addCustom(b.dataset.k);break;
+  case 'rp':S.ui.rp=b.dataset.v;re();break;
   case 'rt':S.ui.rt=b.dataset.v;re();break;
   case 'delSess':{const s=S.sessions.find(x=>x.id===+b.dataset.v);if(!s)break;ask('刪除這筆抽卡紀錄？',()=>{
     if($('#rf')?.checked){const t=POOLS.find(p=>p.id===s.pool).tk;S.res[t]=num(S.res[t])+num(s.tk);S.res.dia=num(S.res.dia)+num(s.dia)}
@@ -543,6 +646,8 @@ document.addEventListener('change',e=>{
  if(f==='avfile'){const file=el.files[0];if(!file)return;const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),s=160/Math.max(im.width,im.height);c.width=Math.round(im.width*Math.min(1,s));c.height=Math.round(im.height*Math.min(1,s));c.getContext('2d').drawImage(im,0,0,c.width,c.height);stw(openKey).av=c.toDataURL('image/jpeg',.85);save();remap();detail(openKey);render0()};im.src=fr.result};fr.readAsDataURL(file);return}
  if(f==='impfile'){const file=el.files[0];if(!file)return;file.text().then(importData);return}
  if(f==='tryX'){tryX=Math.max(1,Math.round(num(v,1)));detail(openKey);return}
+ if(f.startsWith('si.')){const it=S.shop.items.find(x=>x.id===shopId),k=f.slice(3);if(!it)return;it[k]=['price','lim','goal','own','b','cap'].includes(k)?Math.max(0,Math.round(num(v))):v;save();shopEdit(shopId);render();return}
+ if(f.startsWith('sc.')){const [,id,k]=f.split('.');const c=S.shop.curs.find(x=>x.id===id);c[k]=Math.max(0,num(v));save();render();return}
  if(f.startsWith('it.')){const s=stw(openKey),k=f.slice(3);s[k]=(k==='o'||k==='w')?Math.max(0,Math.round(num(v))):v;save();C=compute();detail(openKey);render0();return}
  if(f.startsWith('d.')){const d=draft(),k=f.slice(2);if(k==='n'){d.n=Math.max(1,Math.round(num(v,1)));d.tk=null;d.dia=null}else if(k==='endPg'||k==='stPg')d[k]=Math.max(1,Math.round(num(v,1)));else if(k==='tk'||k==='dia')d[k]=Math.max(0,num(v));else d[k]=v;save();render();return}
  if(f.startsWith('ssr.')){const [,i,k]=f.split('.');draft().ssr[+i][k]=Math.max(1,Math.round(num(v,1)));save();render();return}
